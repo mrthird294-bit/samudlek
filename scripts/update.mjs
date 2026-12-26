@@ -73,8 +73,52 @@ export async function updateLao() {
   console.log(`หวยลาว เพิ่ม ${added} งวด`);
 }
 
+// ช่อง YouTube ที่ดึงคลิป: เพิ่มหรือลบช่องได้ที่นี่
+const CHANNELS = [
+  ['UCVsN6l-79VAwXIvKYukQVgw', 'thai'],         // Qi Balance Hub
+  ['UCoZJSidLVGmueBT7K8Cm0LQ', 'thai'],         // ช่างนุพารวย
+  ['UCWlgsBnxgTy6D5xNz2D06Fw', 'thai', 'lao'],  // สรุปข่าวร้อนใน 1 นาที
+  ['UCArgLw34DK8YJwp6eXkytvA', 'lao'],          // ตรวจสลากกินแบ่งรัฐบาล
+];
+const TOPIC = { thai: /หวย|สลาก|เลขเด็ด|เลขเด่น|งวด/, lao: /หวยลาว|ลาวพัฒนา/ };
+const BLOCK = /ล็อ[คก]|แม่น|100 ?%|เข้าชัวร์|สมัคร|เครดิต|ฝากถอน|แทง|คาสิโน|สล็อต|บาคาร่า|เว็บตรง|ฮานอย/; // ตัดคลิปโฆษณาพนันและอ้างเกินจริง
+const text = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
+export function parseFeed(xml) {
+  const channel = text(xml.match(/<author>\s*<name>(.*?)<\/name>/)?.[1] ?? '');
+  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => {
+    const raw = text(e.match(/<title>(.*?)<\/title>/)?.[1] ?? ''), at = e.match(/<published>(.*?)<\/published>/)?.[1];
+    const d = new Date(new Date(at).getTime() + 7 * 36e5);
+    return { id: e.match(/<yt:videoId>([\w-]{11})</)?.[1], raw, title: raw.replace(/#\S+/g, '').trim() || raw, channel, at,
+      date: `${d.getUTCFullYear() + 543}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` };
+  }).filter(v => v.id && v.at);
+}
+
+export async function updateSocial() {
+  const got = { thai: [], lao: [] };
+  for (const [id, ...lots] of CHANNELS) {
+    try {
+      const videos = parseFeed(await (await get(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`)).text());
+      for (const v of videos) {
+        if (BLOCK.test(v.raw)) continue;
+        const lot = TOPIC.lao.test(v.raw) ? 'lao' : TOPIC.thai.test(v.raw) ? 'thai' : null;
+        if (lots.includes(lot)) got[lot].push(v);
+      }
+    } catch (e) { console.log(`::warning::ดึงช่อง ${id} ไม่ได้: ${e.message}`); }
+  }
+  const old = await load('social.json').catch(() => ({ thai: [], lao: [] }));
+  const next = {};
+  for (const k of ['thai', 'lao']) {
+    const per = {};
+    const pick = got[k].sort((a, b) => (a.at < b.at ? 1 : -1)).filter(v => (per[v.channel] = (per[v.channel] ?? 0) + 1) <= 3).slice(0, 8);
+    next[k] = pick.length ? pick.map(({ id, title, channel, date }) => ({ id, title, channel, date })) : old[k];
+  }
+  await writeFile(new URL('social.json', DIR), JSON.stringify(next, null, 1) + '\n');
+  console.log(`โซเชียล หวยไทย ${next.thai.length} คลิป หวยลาว ${next.lao.length} คลิป`);
+}
+
 if (process.argv[1]?.endsWith('update.mjs')) {
-  for (const f of [updateThai, updateLao]) {
+  for (const f of [updateThai, updateLao, updateSocial]) {
     try { await f(); } catch (e) { console.error('ผิดพลาด:', e.message); process.exitCode = 1; }
   }
 }

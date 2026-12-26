@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>สมุดเลข</title>
-<meta name="claude:search" content="เว็บรวมข้อมูลเลขหวยไทยและหวยลาว ดูผลย้อนหลัง ค้นว่าเลขของตัวเองเคยออกงวดไหน บันทึกเลขของฉัน แชร์ผล ดูสถิติเลขออกบ่อย เลขเด็ดจากข่าวแต่ละสำนัก และตำราฝันเป็นเลข หน้าตาเป็นปฏิทินฉีกสีแดงขาว Thai and Lao lottery results, statistics and lucky number lookup.">
+<meta name="claude:search" content="เว็บรวมข้อมูลเลขหวยไทยและหวยลาว ดูผลย้อนหลัง ค้นว่าเลขของตัวเองเคยออกงวดไหน บันทึกเลขของฉัน แชร์ผล คลิปหวยจาก YouTube ดูสถิติเลขออกบ่อย เลขเด็ดจากข่าวแต่ละสำนัก และตำราฝันเป็นเลข หน้าตาเป็นปฏิทินฉีกสีแดงขาว Thai and Lao lottery results, statistics and lucky number lookup.">
 <meta name="description" content="ผลหวยไทยและหวยลาวย้อนหลัง ค้นเลขที่เคยออก สถิติเลขท้าย 2 ตัว เลขเด็ดจากข่าว และฝันเป็นเลข">
 <meta property="og:title" content="สมุดเลข">
 <meta property="og:description" content="ผลหวยย้อนหลัง สถิติ และฝันเป็นเลข ในที่เดียว">
@@ -53,7 +53,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;pa
 <section class="hero"><div class="in">
 <div class="top"><h1>สมุดเลข</h1><div class="pick" role="group" aria-label="เลือกหวย"><button id="b-thai" aria-pressed="true">หวยไทย</button><button id="b-lao" aria-pressed="false">หวยลาว</button></div></div>
 <div class="stage"><div class="cal" id="cal"></div>
-<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
+<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#social">โซเชียล</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
 </div></section>
 
 <style>
@@ -78,6 +78,9 @@ nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;pa
 <div id="t-lao" hidden><h2>เลขสัตว์หวยลาว</h2><p class="soft">สัตว์ 40 ชนิดวนซ้ำ บวก 40 หรือ 80 ได้เลขของสัตว์ตัวเดียวกัน เช่น ช้าง 13, 53, 93</p><input id="zq" autocomplete="off" aria-label="ค้นชื่อสัตว์หรือเลข" placeholder="พิมพ์ชื่อสัตว์หรือเลข เช่น ช้าง"><div class="zoo" id="zoo"></div></div>
 </div></section>
 
+<style>.clips{display:grid;gap:0 56px;margin-top:14px}@media(min-width:820px){.clips{grid-template-columns:repeat(2,minmax(0,1fr))}}.clips a{display:flex;gap:14px;align-items:center;min-height:64px;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}.clips a:hover b{text-decoration:underline}.clips img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;flex:none}.clips b{display:block;line-height:1.4}.clips span span{color:var(--soft);font-size:15px}</style>
+<section class="band" id="social" style="padding-top:0"><div class="in"><h2 id="soh"></h2><p class="soft">คลิปล่าสุดจาก YouTube กดแล้วเปิดที่ต้นทาง เนื้อหาเป็นของแต่ละช่อง เว็บนี้ไม่ได้รับรองเลขในคลิป</p><div class="clips" id="clips"></div></div></section>
+
 <style>.dr{display:grid;grid-template-columns:54px minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding:10px 0;align-items:center}.dr .num{font-size:42px;line-height:1.1;color:var(--key)}.dgrid{display:grid;gap:0 56px;margin-top:18px}@media(min-width:820px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}mark{background:var(--mari);color:#241314;padding:0 3px}</style>
 <section class="band tint" id="dream"><div class="in"><h2>ฝันเห็นอะไร</h2><p class="soft">ตามตำราที่เผยแพร่ใน <a href="https://today.line.me/th/v3/article/mWl0DMZ">LINE TODAY</a> ตำราอื่นอาจให้เลขต่างกัน</p><input id="dq" autocomplete="off" aria-label="ค้นสิ่งที่ฝันเห็น" placeholder="เช่น งู, พระ, น้ำ"><div class="dgrid" id="dr"></div></div></section>
 
@@ -96,7 +99,7 @@ const $=i=>document.getElementById(i),MO='ม.ค. ก.พ. มี.ค. เม.�
 const js=d=>{const [y,m,a]=d.split('-').map(Number);return new Date(y-543,m-1,a)};
 const fmt=d=>{const [y,m,a]=d.split('-').map(Number);return `${a} ${MO[m-1]} ${y}`};
 const jf=x=>`${x.getDate()} ${MO[x.getMonth()]} ${x.getFullYear()+543}`;
-let data=null,TIPS=null;
+let data=null,TIPS=null,SOC=null;
 const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let lot='thai',all=false;
 const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
@@ -138,10 +141,17 @@ function shareText(){
   return `ผล${T?'หวยไทย':'หวยลาวพัฒนา'} ${fmt(r.d)}\n${T?`รางวัลที่ 1: ${r.six}\nหน้า 3 ตัว: ${r.front.join(' ')}\nท้าย 3 ตัว: ${r.back.join(' ')}`:`เลข 6 ตัว: ${r.six}\nท้าย 3 ตัว: ${r.three}`}\nท้าย 2 ตัว: ${r.two}`+(framed?'':'\n'+site);
 }
 const framed=self!==top,site=location.href.split('#')[0];
+function clips(){
+  const L=(SOC&&SOC[lot]||[]).filter(c=>/^[\w-]{11}$/.test(c.id));
+  $('social').hidden=!L.length;
+  $('soh').textContent=lot==='thai'?'หวยไทยจากโซเชียล':'หวยลาวจากโซเชียล';
+  $('clips').innerHTML=L.map(c=>`<a href="https://www.youtube.com/watch?v=${c.id}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${c.id}/mqdefault.jpg" alt="" loading="lazy"><span><b>${esc(c.title)}</b><span>${esc(c.channel)}, ${fmt(c.date)}</span></span></a>`).join('');
+  $('clips').querySelectorAll('img').forEach(i=>i.onerror=()=>i.remove());
+}
 function tips(){
   const t=TIPS,past=data.thai[0].d>=t.draw,same={};
   $('th2').textContent=`เลขเด็ดงวด ${fmt(t.draw)}`+(past?' (ออกแล้ว)':'');
-  $('tp').textContent=(past?'งวดนี้ออกผลแล้ว รออัปเดตเลขของงวดถัดไป ':'')+`รวมจากข่าวถึงวันที่ ${fmt(t.checked)} เป็นความเชื่อส่วนบุคคล กดชื่อเพื่ออ่านต้นทาง`;
+  $('tp').textContent=(past?'งวดนี้ออกผลแล้ว รออัปเดตเลขของงวดถัดไป ':'')+`รวมจากข่าวและโซเชียลถึงวันที่ ${fmt(t.checked)} เป็นความเชื่อส่วนบุคคล กดชื่อเพื่ออ่านต้นทาง`;
   t.items.forEach(i=>new Set(i.numbers.split(' ')).forEach(n=>same[n]=(same[n]||0)+1));
   $('same').innerHTML=Object.entries(same).filter(e=>e[1]>1).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([k,v])=>`<div><span class="num">${esc(k)}</span>${v} สำนัก</div>`).join('')||'ไม่มีเลขที่ตรงกัน';
   $('srcs').innerHTML=t.items.map(i=>`<div class="src"><a href="${/^https:/.test(i.url)?esc(i.url):'#tips'}">${esc(i.name)}</a><p>${esc(i.numbers)}</p></div>`).join('');
@@ -181,7 +191,7 @@ function draw(){
   $('s-line').href='https://line.me/R/share?text='+encodeURIComponent(shareText());
   $('s-fb').href='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(site);$('s-fb').hidden=framed;
   $('s-copy').textContent='คัดลอกผล';
-  table();check();mine();
+  table();check();mine();clips();
 }
 function choose(k){if(!data)return;lot=k;all=false;try{localStorage.setItem('lot',k)}catch(e){}draw()}
 $('b-thai').onclick=()=>choose('thai');$('b-lao').onclick=()=>choose('lao');
@@ -193,7 +203,7 @@ $('q').oninput=check;$('zq').oninput=zoo;$('dq').oninput=dream;
 try{if(localStorage.getItem('lot')==='lao')lot='lao'}catch(e){}
 $('q').value='48';zoo();dream();
 const get=async f=>{const r=await fetch(`data/${f}.json`,{cache:'no-cache'});if(!r.ok)throw Error(f);return r.json()};
-Promise.all(['thai','lao','tips'].map(get)).then(([t,l,p])=>{
+Promise.all([...['thai','lao','tips'].map(get),get('social').catch(()=>null)]).then(([t,l,p,c])=>{SOC=c;
   data={thai:t.map(p=>({d:p[0],six:p[1],front:[p[2],p[3]],back:[p[4],p[5]],two:p[6]})),lao:l.map(([d,s])=>({d,six:s,four:s.slice(2),three:s.slice(3),two:s.slice(4)}))};TIPS=p;
   tips();draw();
 }).catch(()=>{$('nextp').textContent='โหลดผลหวยไม่สำเร็จ ลองรีเฟรชหน้านี้'});

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สมุดเลข</title>
+<meta name="claude:search" content="เว็บรวมข้อมูลเลขหวยไทยและหวยลาว ดูผลย้อนหลัง ค้นว่าเลขของตัวเองเคยออกงวดไหน บันทึกเลขของฉัน แชร์ผล ดูสถิติเลขออกบ่อย เลขเด็ดจากข่าวแต่ละสำนัก และตำราฝันเป็นเลข หน้าตาเป็นปฏิทินฉีกสีแดงขาว Thai and Lao lottery results, statistics and lucky number lookup.">
+<meta name="description" content="ผลหวยไทยและหวยลาวย้อนหลัง ค้นเลขที่เคยออก สถิติเลขท้าย 2 ตัว เลขเด็ดจากข่าว และฝันเป็นเลข">
+<meta property="og:title" content="สมุดเลข">
+<meta property="og:description" content="ผลหวยย้อนหลัง สถิติ และฝันเป็นเลข ในที่เดียว">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chonburi&family=Sarabun:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0b0c);--ink:light-dark(#241314,#f9ebe6);--soft:light-dark(#6d5253,#cbaaa6);--line:light-dark(#ecd9d6,#4a2628);--tint:light-dark(#fdeeea,#2d1415);--key:light-dark(#c4161f,#ff7f78);--field:light-dark(#c4161f,#8c0f16);--mari:#ffc42e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-lot=lao]{--key:light-dark(#0b4aa2,#86b6ff);--field:light-dark(#0b4aa2,#0a3474);--tint:light-dark(#eaf1fc,#14223a);--line:light-dark(#d3e0f3,#2b3f60);--bg:light-dark(#fff,#0b1424);--ink:light-dark(#101c30,#eaf1fc);--soft:light-dark(#4d5e79,#a9bbd6)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Sarabun,"Noto Sans Thai",sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Chonburi,Sarabun,serif;font-weight:400}
+h2{font-size:clamp(28px,5vw,40px);line-height:1.25;margin:0 0 6px}
+h3{font-size:18px;margin:0}
+p{margin:0 0 14px;max-width:64ch}a{color:var(--key)}
+.band{padding:clamp(36px,6vw,68px) max(5vw,16px)}.in{max-width:1120px;margin:auto}
+.tint{background:var(--tint)}.soft{color:var(--soft);font-size:15px}
+input{font:600 18px Sarabun,sans-serif;height:52px;width:100%;padding:0 16px;border:2px solid var(--key);border-radius:6px;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid var(--mari);outline-offset:2px}
+.two{display:grid;gap:36px;grid-template-columns:minmax(0,1fr)}@media(min-width:820px){.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:var(--field);color:#fff;padding:18px max(5vw,16px) 44px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:32px;margin:0;line-height:1.3}
+.pick{display:flex;background:#0003;border-radius:8px;padding:4px}
+.pick button{font:700 16px Sarabun,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:none;color:#fff;cursor:pointer}
+.pick [aria-pressed=true]{background:var(--mari);color:#241314}
+.stage{display:grid;gap:28px;margin-top:26px;grid-template-columns:minmax(0,1fr);align-items:center}
+@media(min-width:760px){.stage{grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:56px}}
+.cal{background:#fff;color:#241314;max-width:400px;width:100%;margin:auto;border-radius:4px;box-shadow:0 5px 0 #f1e4df,0 10px 0 #dccac4,0 22px 28px #0005;text-align:center;overflow:hidden}
+.cal header{background:var(--mari);padding:9px 14px 7px;font-weight:700;display:flex;justify-content:space-between;border-bottom:2px dashed #b27d00}
+.cal .big{font-size:clamp(150px,46vw,208px);line-height:1;color:var(--field);padding:26px 0 12px;letter-spacing:.02em}
+.cal small{font-size:16px;font-weight:600}
+.cal dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 0;border-top:2px solid var(--field)}
+.cal dl div{padding:9px 4px 11px}.cal dl div+div{border-left:1px solid #e5d3cf}
+.cal dt{font-size:14px}.cal dd{margin:0;font:700 19px Sarabun,sans-serif}
+.share{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}.share a,.share button{font:700 16px Sarabun,sans-serif;min-height:46px;padding:10px 18px;border:2px solid #fff;border-radius:6px;background:none;color:#fff;text-decoration:none;cursor:pointer}.share a:first-child{background:#fff;color:#241314}
+.side h2{font-size:clamp(28px,6vw,46px)}.side p{font-size:18px}
+nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;padding:9px 0;text-underline-offset:5px}
+</style>
+<section class="hero"><div class="in">
+<div class="top"><h1>สมุดเลข</h1><div class="pick" role="group" aria-label="เลือกหวย"><button id="b-thai" aria-pressed="true">หวยไทย</button><button id="b-lao" aria-pressed="false">หวยลาว</button></div></div>
+<div class="stage"><div class="cal" id="cal"></div>
+<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
+</div></section>
+
+<style>
+.res{margin-top:16px;font-size:18px}.res b{color:var(--key)}.res ul{padding:0;margin:8px 0 0;list-style:none}.res li{padding:8px 0;border-top:1px solid var(--line)}
+.mine{margin-top:34px}.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.row .num{font-size:30px;line-height:1.2;color:var(--key)}.row button,#save{font:700 16px Sarabun,sans-serif;min-height:46px;padding:0 16px;border-radius:6px;cursor:pointer}.row button{border:0;background:none;color:var(--key);text-decoration:underline}#save{border:0;background:var(--key);color:var(--bg);margin-top:12px}#save:disabled{opacity:.45;cursor:default}.hit{background:var(--mari);color:#241314;padding:1px 8px;border-radius:4px;font-weight:700}
+</style>
+<section class="band" id="check"><div class="in two"><div><h2>เลขนี้เคยออกไหม</h2><p class="soft">ใส่ 2, 3 หรือ 6 หลัก แล้วดูว่าเคยออกงวดไหน</p><input id="q" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="เลขที่ต้องการค้น" placeholder="เช่น 48"><button id="save">บันทึกเลขนี้</button><div class="mine"><h3>เลขของฉัน</h3><p class="soft">เก็บในเครื่องนี้เท่านั้น เทียบกับงวดล่าสุดให้ทุกครั้งที่เปิด</p><div id="mine"></div></div></div><div class="res" id="res" aria-live="polite"></div></div></section>
+
+<style>
+.bar{display:grid;grid-template-columns:28px minmax(0,1fr) 56px;gap:10px;align-items:center;margin:7px 0}
+.bar .num{font-size:22px;line-height:1}.bar i{display:block;height:20px;background:var(--key);border-radius:0 3px 3px 0}.bar span:last-child{text-align:right;font-size:15px}
+.pairs{display:flex;flex-wrap:wrap;gap:10px 26px;margin:12px 0 22px}.pairs div{text-align:center;font-size:15px}.pairs .num{display:block;font-size:46px;line-height:1.1;color:var(--key)}
+</style>
+<section class="band tint" id="stats"><div class="in"><h2 id="sh"></h2><p class="soft" id="sp"></p><div class="two"><div id="bars"></div><div><h3>คู่ที่ออกซ้ำ</h3><div class="pairs" id="pairs"></div><p>สถิติบอกได้แค่ว่าอะไรออกไปแล้ว งวดหน้าเลขท้าย 2 ตัวทุกคู่ยังมีโอกาส 1 ใน 100 เท่ากัน ไม่ว่าจะเพิ่งออกหรือไม่ออกมานาน</p></div></div></div></section>
+
+<style>
+.src{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:4px}.src p{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em;word-spacing:.35em}
+.zoo{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:0 18px;margin-top:14px}.zoo div{border-top:1px solid var(--line);padding:7px 0;font-size:16px}.zoo .num{display:block;font-size:25px;line-height:1.2;color:var(--key)}
+</style>
+<section class="band" id="tips"><div class="in">
+<div id="t-thai"><h2 id="th2"></h2><p class="soft" id="tp"></p><div class="two"><div><h3>เลขที่หลายสำนักให้ตรงกัน</h3><div class="pairs" id="same"></div></div><div id="srcs"></div></div></div>
+<div id="t-lao" hidden><h2>เลขสัตว์หวยลาว</h2><p class="soft">สัตว์ 40 ชนิดวนซ้ำ บวก 40 หรือ 80 ได้เลขของสัตว์ตัวเดียวกัน เช่น ช้าง 13, 53, 93</p><input id="zq" autocomplete="off" aria-label="ค้นชื่อสัตว์หรือเลข" placeholder="พิมพ์ชื่อสัตว์หรือเลข เช่น ช้าง"><div class="zoo" id="zoo"></div></div>
+</div></section>
+
+<style>.dr{display:grid;grid-template-columns:54px minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding:10px 0;align-items:center}.dr .num{font-size:42px;line-height:1.1;color:var(--key)}.dgrid{display:grid;gap:0 56px;margin-top:18px}@media(min-width:820px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}mark{background:var(--mari);color:#241314;padding:0 3px}</style>
+<section class="band tint" id="dream"><div class="in"><h2>ฝันเห็นอะไร</h2><p class="soft">ตามตำราที่เผยแพร่ใน <a href="https://today.line.me/th/v3/article/mWl0DMZ">LINE TODAY</a> ตำราอื่นอาจให้เลขต่างกัน</p><input id="dq" autocomplete="off" aria-label="ค้นสิ่งที่ฝันเห็น" placeholder="เช่น งู, พระ, น้ำ"><div class="dgrid" id="dr"></div></div></section>
+
+<style>table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 8px 10px 0;border-top:1px solid var(--line)}th{font-size:14px;border:0}td:last-child{font:400 24px/1 Chonburi,serif;color:var(--key)}@media(max-width:600px){td{font-size:15px}}.more{font:700 16px Sarabun,sans-serif;min-height:48px;padding:0 22px;margin-top:18px;border:2px solid var(--key);border-radius:6px;background:none;color:var(--key);cursor:pointer}</style>
+<section class="band" id="past"><div class="in"><h2>ผลย้อนหลัง</h2><p class="soft" id="ps"></p><table><thead id="th"></thead><tbody id="tb"></tbody></table><button class="more" id="more">ดูทั้งหมด</button></div></section>
+
+<style>footer{background:var(--field);color:#fff;padding:36px max(5vw,16px) 44px}footer p{max-width:75ch}footer a{color:#fff}</style>
+<footer><div class="in"><p><b>สมุดเลข</b> รวบรวมข้อมูลเพื่อการอ่านเท่านั้น ไม่รับซื้อ ไม่ขาย และไม่ลิงก์ไปเว็บพนัน โปรดตรวจผลกับประกาศทางการทุกครั้ง</p><p>สำหรับผู้มีอายุ 20 ปีขึ้นไป หากการเล่นเริ่มกระทบเงินหรือครอบครัว โทรสายด่วนสุขภาพจิต <a href="tel:1323">1323</a></p><p>ที่มาผลรางวัล: หวยไทยจาก <a href="https://www.glo.or.th/">สำนักงานสลากกินแบ่งรัฐบาล</a> และ <a href="https://lottox24.co/thai-lottery/results/">LottoX24</a> หวยลาวจาก <a href="https://lotto.teenee.com/lao/history.php">Teenee</a> และ <a href="https://lottery.kapook.com/laolottery/history">Kapook</a></p></div></footer>
+
+<script>
+{
+const ZOO='ปลาเล็ก หอย ห่าน นกยูง สิงโต เสือ หมู กระต่าย ควาย นาก สุนัข ม้า ช้าง แมวบ้าน หนู ผึ้ง นกกระยาง แมวป่า ผีเสื้อ ตะขาบ นกนางแอ่น นกพิราบ ลิง กบ เหยี่ยว นาค เต่า ไก่ ปลาไหล ปลาใหญ่ กุ้ง งู แมงมุม กวาง แพะ อีเห็น ตัวนิ่ม เม่น ปู นกอินทรี'.split(' ');
+const DREAM=['คนตาย แหวน กำไล นาฬิกาข้อมือ หลุม ล้อรถ จาน ชาม กลอง กระดุม','นก ไก่ หนู มด หนอน ปากกา ดินสอ เสาบ้าน ไม้ไผ่ ดอกบัว ดิน เส้นผม เชือก เทียน สร้อย พระอาทิตย์','ของเป็นคู่ ตะเกียบ ต่างหู เสื้อ กางเกง รองเท้า ถนน แขน ขา น้ำ เลือด ขวด ข้าวสาร ผีเสื้อ พระจันทร์','ส้อม คราด สามเหลี่ยม หลังคา ทางสามแพร่ง ตุ๊กตุ๊ก พัดลม เต่า เสือ สามเณร เตาไฟ','สุนัข หมา แมว วัว ควาย แกะ รถยนต์ เครื่องบิน กล่อง หนังสือ ไพ่ หน้าต่าง ประตู','งูใหญ่ พญานาค มังกร พระ ครู หมอ โรงเรียน ศีรษะ ดอกไม้ มือ เท้า ว่าว เมฆ','ผู้หญิง นางงาม ดารา คนรัก คู่รัก งูเล็ก ลูกเต๋า กุญแจ ต้นไม้ หวี ร่ม หมวก เครื่องประดับ','มีด จอบ หิน ทราย เหล็ก พลั่ว ตุ๊กแก จิ้งจก จิ้งหรีด คอมพิวเตอร์ สายไฟ จรวด ยานอวกาศ ตึก','ห่วง โซ่ พวงกุญแจ แว่นตา คนรวย ญาติผู้ใหญ่ วัง เจดีย์ เป็ด แมงป่อง ปลวก ปลิง','พระราชา ราชินี ฉัตร พ่อแม่ พระพุทธรูป เจดีย์ ภูเขา ลิง ยักษ์ กำแพง เทวดา กุ้ง ช้าง ต้นไม้ใหญ่'];
+
+const $=i=>document.getElementById(i),MO='ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' '),DY='อาทิตย์ จันทร์ อังคาร พุธ พฤหัสบดี ศุกร์ เสาร์'.split(' ');
+const js=d=>{const [y,m,a]=d.split('-').map(Number);return new Date(y-543,m-1,a)};
+const fmt=d=>{const [y,m,a]=d.split('-').map(Number);return `${a} ${MO[m-1]} ${y}`};
+const jf=x=>`${x.getDate()} ${MO[x.getMonth()]} ${x.getFullYear()+543}`;
+let data=null,TIPS=null;
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let lot='thai',all=false;
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+
+function hits(q,r,k){
+  const o=[],T=k==='thai';
+  if(q.length===2&&r.two===q)o.push('ท้าย 2 ตัว');
+  if(q.length===3){if(T&&r.front.includes(q))o.push('หน้า 3 ตัว');if((T?r.back:[r.three]).includes(q))o.push('ท้าย 3 ตัว')}
+  if(q.length===6){
+    if(r.six===q)o.push(T?'รางวัลที่ 1':'เลข 6 ตัว');
+    if(T&&r.front.includes(q.slice(0,3)))o.push('หน้า 3 ตัว '+q.slice(0,3));
+    if((T?r.back:[r.three]).includes(q.slice(3)))o.push('ท้าย 3 ตัว '+q.slice(3));
+    if(r.two===q.slice(4))o.push('ท้าย 2 ตัว '+q.slice(4))}
+  return o;
+}
+const okq=q=>[2,3,6].includes(q.length);
+function check(){
+  if(!data)return;
+  const q=$('q').value.replace(/\D/g,''),R=data[lot];
+  $('save').disabled=!okq(q);
+  if(!okq(q)){$('res').innerHTML='<p class="soft">พิมพ์ให้ครบ 2, 3 หรือ 6 หลัก</p>';return}
+  const out=R.flatMap(r=>hits(q,r,lot).map(t=>[r,t]));
+  $('res').innerHTML=out.length?`<b>${q}</b> พบ ${out.length} ครั้งใน ${R.length} งวด<ul>${out.map(([r,t])=>`<li>${fmt(r.d)}: ${t}</li>`).join('')}</ul>`:`<b>${q}</b> ยังไม่พบใน ${R.length} งวดที่มีข้อมูล`;
+}
+let my=[];
+try{const m=JSON.parse(localStorage.getItem('mine')||'[]');if(Array.isArray(m))my=m.filter(x=>x&&/^\d+$/.test(x.n)&&okq(x.n)&&['thai','lao'].includes(x.k))}catch(e){}
+const keep=()=>{try{localStorage.setItem('mine',JSON.stringify(my))}catch(e){}};
+function mine(){
+  const r=data[lot][0],L=my.filter(x=>x.k===lot);
+  $('mine').innerHTML=L.map(x=>{const h=hits(x.n,r,lot);return `<div class="row"><span class="num">${x.n}</span><span>${h.length?`<span class="hit">ตรง ${h.join(', ')}</span>`:'ไม่ตรง'} งวด ${fmt(r.d)}</span><button data-n="${x.n}" aria-label="ลบ ${x.n}">ลบ</button></div>`}).join('')||'<p>ยังไม่มีเลข พิมพ์เลขด้านบนแล้วกดบันทึก</p>';
+}
+function nextThai(d){
+  const x=js(d);
+  for(;;){x.setDate(x.getDate()+1);const m=x.getMonth(),a=x.getDate(),k=m+'-'+a;
+    if(['0-2','0-17','4-2'].includes(k)||([1,16].includes(a)&&!['0-1','0-16','4-1'].includes(k)))return x}
+}
+function shareText(){
+  const r=data[lot][0],T=lot==='thai';
+  return `ผล${T?'หวยไทย':'หวยลาวพัฒนา'} ${fmt(r.d)}\n${T?`รางวัลที่ 1: ${r.six}\nหน้า 3 ตัว: ${r.front.join(' ')}\nท้าย 3 ตัว: ${r.back.join(' ')}`:`เลข 6 ตัว: ${r.six}\nท้าย 3 ตัว: ${r.three}`}\nท้าย 2 ตัว: ${r.two}`+(framed?'':'\n'+site);
+}
+const framed=self!==top,site=location.href.split('#')[0];
+function tips(){
+  const t=TIPS,past=data.thai[0].d>=t.draw,same={};
+  $('th2').textContent=`เลขเด็ดงวด ${fmt(t.draw)}`+(past?' (ออกแล้ว)':'');
+  $('tp').textContent=(past?'งวดนี้ออกผลแล้ว รออัปเดตเลขของงวดถัดไป ':'')+`รวมจากข่าวถึงวันที่ ${fmt(t.checked)} เป็นความเชื่อส่วนบุคคล กดชื่อเพื่ออ่านต้นทาง`;
+  t.items.forEach(i=>new Set(i.numbers.split(' ')).forEach(n=>same[n]=(same[n]||0)+1));
+  $('same').innerHTML=Object.entries(same).filter(e=>e[1]>1).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([k,v])=>`<div><span class="num">${esc(k)}</span>${v} สำนัก</div>`).join('')||'ไม่มีเลขที่ตรงกัน';
+  $('srcs').innerHTML=t.items.map(i=>`<div class="src"><a href="${/^https:/.test(i.url)?esc(i.url):'#tips'}">${esc(i.name)}</a><p>${esc(i.numbers)}</p></div>`).join('');
+}
+function zoo(){
+  const q=$('zq').value.trim(),n=/^\d{1,2}$/.test(q)?((+q||100)-1)%40:-1;
+  const L=ZOO.map((a,i)=>[a,i]).filter(([a,i])=>!q||a.includes(q)||i===n);
+  $('zoo').innerHTML=L.map(([a,i])=>`<div><span class="num">${String(i+1).padStart(2,'0')}</span>${a}</div>`).join('')||'<p>ไม่พบ ลองคำอื่น</p>';
+}
+function dream(){
+  const q=$('dq').value.trim();
+  const L=DREAM.map((t,i)=>[i,t.split(' ')]).filter(([,w])=>!q||w.some(x=>x.includes(q)));
+  $('dr').innerHTML=L.map(([i,w])=>`<div class="dr"><span class="num">${i}</span><span>${w.map(x=>q&&x.includes(q)?`<mark>${x}</mark>`:x).join(', ')}</span></div>`).join('')||'<p>ไม่มีในตำรานี้ ลองคำที่สั้นลง</p>';
+}
+function table(){
+  const R=data[lot],T=lot==='thai',S=all?R:R.slice(0,12);
+  $('ps').textContent=`${R.length} งวด ตั้งแต่ ${fmt(R[R.length-1].d)} ถึง ${fmt(R[0].d)}`;
+  $('th').innerHTML='<tr>'+(T?['งวด','รางวัลที่ 1','หน้า 3 / ท้าย 3','ท้าย 2']:['งวด','6 ตัว','ท้าย 3','ท้าย 2']).map(x=>`<th>${x}</th>`).join('')+'</tr>';
+  $('tb').innerHTML=S.map(r=>`<tr><td>${fmt(r.d)}</td><td>${r.six}</td><td>${T?r.front.join(' ')+'<br>'+r.back.join(' '):r.three}</td><td>${r.two}</td></tr>`).join('');
+  $('more').hidden=all;
+}
+function draw(){
+  const R=data[lot],r=R[0],T=lot==='thai',x=js(r.d);
+  document.documentElement.dataset.lot=lot;
+  for(const k of['thai','lao']){$('b-'+k).setAttribute('aria-pressed',k===lot);$('t-'+k).hidden=k!==lot}
+  $('cal').innerHTML=`<header><span>วัน${DY[x.getDay()]}</span><span>${fmt(r.d)}</span></header><div class="num big">${r.two}</div><small>เลขท้าย 2 ตัว ${T?'หวยไทย':'หวยลาวพัฒนา'}</small><dl>${(T?[['รางวัลที่ 1',r.six],['หน้า 3 ตัว',r.front.join(' ')],['ท้าย 3 ตัว',r.back.join(' ')]]:[['เลข 6 ตัว',r.six],['ท้าย 4 ตัว',r.four],['ท้าย 3 ตัว',r.three]]).map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+  let n;if(T)n=nextThai(r.d);else{n=js(r.d);do n.setDate(n.getDate()+1);while([0,6].includes(n.getDay()))}
+  const left=Math.round((n-today())/864e5);
+  $('next').textContent=left>0?`อีก ${left} วัน งวดถัดไป`:left===0?'งวดใหม่ออกวันนี้':'รออัปเดตผลงวดใหม่';
+  $('nextp').textContent=`วัน${DY[n.getDay()]}ที่ ${jf(n)}`+(T?' วันออกอาจเลื่อนตามประกาศ':' ปกติออกจันทร์ถึงศุกร์ อาจงดในวันหยุดของลาว');
+  const c=Array(10).fill(0),p={};R.forEach(r=>{c[r.two[0]]++;c[r.two[1]]++;p[r.two]=(p[r.two]||0)+1});
+  const m=Math.max(...c),top=c.flatMap((v,i)=>v===m?[i]:[]);
+  $('sh').textContent=`เลข ${top.join(' และ ')} ออกบ่อยสุดใน ${R.length} งวด`;
+  $('sp').textContent=`นับเลขแต่ละตัวในเลขท้าย 2 ตัว ค่าเฉลี่ยคือ ${(R.length/5).toFixed(1)} ครั้ง`;
+  $('bars').innerHTML=c.map((v,i)=>`<div class="bar"><span class="num">${i}</span><i style="width:${v/m*100}%"></i><span>${v} ครั้ง</span></div>`).join('');
+  $('pairs').innerHTML=Object.entries(p).filter(e=>e[1]>1).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([k,v])=>`<div><span class="num">${k}</span>${v} ครั้ง</div>`).join('')||'ยังไม่มีคู่ซ้ำ';
+  $('s-line').href='https://line.me/R/share?text='+encodeURIComponent(shareText());
+  $('s-fb').href='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(site);$('s-fb').hidden=framed;
+  $('s-copy').textContent='คัดลอกผล';
+  table();check();mine();
+}
+function choose(k){if(!data)return;lot=k;all=false;try{localStorage.setItem('lot',k)}catch(e){}draw()}
+$('b-thai').onclick=()=>choose('thai');$('b-lao').onclick=()=>choose('lao');
+$('save').onclick=()=>{const n=$('q').value.replace(/\D/g,'');if(data&&okq(n)&&!my.some(x=>x.n===n&&x.k===lot)){my.unshift({n,k:lot});keep();mine()}};
+$('mine').onclick=e=>{const n=e.target.dataset.n;if(n){my=my.filter(x=>!(x.n===n&&x.k===lot));keep();mine()}};
+$('s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(shareText());$('s-copy').textContent='คัดลอกแล้ว'}catch(e){$('s-copy').textContent='คัดลอกไม่ได้'}};
+$('more').onclick=()=>{all=true;table()};
+$('q').oninput=check;$('zq').oninput=zoo;$('dq').oninput=dream;
+try{if(localStorage.getItem('lot')==='lao')lot='lao'}catch(e){}
+$('q').value='48';zoo();dream();
+const get=async f=>{const r=await fetch(`data/${f}.json`,{cache:'no-cache'});if(!r.ok)throw Error(f);return r.json()};
+Promise.all(['thai','lao','tips'].map(get)).then(([t,l,p])=>{
+  data={thai:t.map(p=>({d:p[0],six:p[1],front:[p[2],p[3]],back:[p[4],p[5]],two:p[6]})),lao:l.map(([d,s])=>({d,six:s,four:s.slice(2),three:s.slice(3),two:s.slice(4)}))};TIPS=p;
+  tips();draw();
+}).catch(()=>{$('nextp').textContent='โหลดผลหวยไม่สำเร็จ ลองรีเฟรชหน้านี้'});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

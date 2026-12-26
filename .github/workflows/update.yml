@@ -1,0 +1,44 @@
+name: อัปเดตผลหวยและเผยแพร่เว็บ
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule: # เวลา UTC (ไทย = +7)
+    - cron: '40 9 * * *'          # 16:40 หวยไทย
+    - cron: '52 13,14,15 * * 1-5' # 20:52 21:52 22:52 หวยลาว
+    - cron: '20 1 * * *'          # 08:20 เก็บตก
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: ดึงผลงวดใหม่
+        id: fetch
+        continue-on-error: true
+        run: node scripts/update.mjs
+      - name: บันทึกผล
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add site/data
+          git diff --cached --quiet || { git commit -m "อัปเดตผลหวย"; git push; }
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: แจ้งเมื่อดึงผลไม่สำเร็จ
+        if: steps.fetch.outcome == 'failure'
+        run: echo "::error::ดึงผลหวยไม่สำเร็จ ดูขั้นตอน ดึงผลงวดใหม่" && exit 1

@@ -1,4 +1,6 @@
 // ระบบสมาชิกและชำระเงินพร้อมเพย์ของสมุดเลข
+import { pages } from './pages.js';
+
 export const PLANS = {
   m1: { name: 'รายเดือน', baht: 99, months: 1 },
   m3: { name: '3 เดือน', baht: 249, months: 3 },
@@ -190,6 +192,7 @@ const routes = {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), key = `${req.method} ${url.pathname}`;
+    if (Object.hasOwn(pages, url.pathname) && ['GET', 'HEAD'].includes(req.method)) return pages[url.pathname](env, url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       if (!Object.hasOwn(routes, key)) throw new Fail(404, 'ไม่พบ');

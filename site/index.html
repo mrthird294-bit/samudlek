@@ -8,6 +8,11 @@
 <meta name="description" content="ผลหวยไทยและหวยลาวย้อนหลัง ค้นเลขที่เคยออก สถิติเลขท้าย 2 ตัว เลขเด็ดจากข่าว และฝันเป็นเลข">
 <meta property="og:title" content="สมุดเลข">
 <meta property="og:description" content="ผลหวยย้อนหลัง สถิติ และฝันเป็นเลข ในที่เดียว">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c4161f">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<meta name="apple-mobile-web-app-title" content="สมุดเลข">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chonburi&family=Sarabun:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1d0b0c);--ink:light-dark(#241314,#f9ebe6);--soft:light-dark(#6d5253,#cbaaa6);--line:light-dark(#ecd9d6,#4a2628);--tint:light-dark(#fdeeea,#2d1415);--key:light-dark(#c4161f,#ff7f78);--field:light-dark(#c4161f,#8c0f16);--mari:#ffc42e}
@@ -53,13 +58,14 @@ nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;pa
 <section class="hero"><div class="in">
 <div class="top"><h1>สมุดเลข</h1><div class="pick" role="group" aria-label="เลือกหวย"><button id="b-thai" aria-pressed="true">หวยไทย</button><button id="b-lao" aria-pressed="false">หวยลาว</button></div></div>
 <div class="stage"><div class="cal" id="cal"></div>
-<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#social">โซเชียล</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
+<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#social">โซเชียล</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a><a id="viplink" href="vip.html">VIP</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
 </div></section>
 
 <style>
 .res{margin-top:16px;font-size:18px}.res b{color:var(--key)}.res ul{padding:0;margin:8px 0 0;list-style:none}.res li{padding:8px 0;border-top:1px solid var(--line)}
 .mine{margin-top:34px}.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.row .num{font-size:30px;line-height:1.2;color:var(--key)}.row button,#save{font:700 16px Sarabun,sans-serif;min-height:46px;padding:0 16px;border-radius:6px;cursor:pointer}.row button{border:0;background:none;color:var(--key);text-decoration:underline}#save{border:0;background:var(--key);color:var(--bg);margin-top:12px}#save:disabled{opacity:.45;cursor:default}.hit{background:var(--mari);color:#241314;padding:1px 8px;border-radius:4px;font-weight:700}
 </style>
+<section class="band tint" id="install" hidden style="padding-block:22px"><div class="in"><h3>ติดตั้งสมุดเลขบนมือถือ</h3><p id="ins" style="margin:4px 0 0">เปิดจากหน้าจอหลักได้เหมือนแอป ไม่ต้องผ่านสโตร์</p><button class="more" id="insb" style="margin-top:12px">ติดตั้ง</button> <button class="more" id="insx" style="margin-top:12px;border-color:transparent">ไว้ทีหลัง</button></div></section>
 <section class="band" id="check"><div class="in two"><div><h2>เลขนี้เคยออกไหม</h2><p class="soft">ใส่ 2, 3 หรือ 6 หลัก แล้วดูว่าเคยออกงวดไหน</p><input id="q" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="เลขที่ต้องการค้น" placeholder="เช่น 48"><button id="save">บันทึกเลขนี้</button><div class="mine"><h3>เลขของฉัน</h3><p class="soft">เก็บในเครื่องนี้เท่านั้น เทียบกับงวดล่าสุดให้ทุกครั้งที่เปิด</p><div id="mine"></div></div></div><div class="res" id="res" aria-live="polite"></div></div></section>
 
 <style>
@@ -202,6 +208,17 @@ $('more').onclick=()=>{all=true;table()};
 $('q').oninput=check;$('zq').oninput=zoo;$('dq').oninput=dream;
 try{if(localStorage.getItem('lot')==='lao')lot='lao'}catch(e){}
 $('q').value='48';zoo();dream();
+if(framed)$('viplink').hidden=true;
+else{
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  let ask,hide=false;try{hide=Date.now()-(+localStorage.getItem('insx')||0)<6048e5}catch(e){}
+  const app=matchMedia('(display-mode:standalone)').matches||navigator.standalone,ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;if(!hide)$('install').hidden=false});
+  addEventListener('appinstalled',()=>$('install').hidden=true);
+  if(ios&&!app&&!hide){$('install').hidden=false;$('insb').hidden=true;$('ins').textContent='เปิดเว็บนี้ใน Safari กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"'}
+  $('insb').onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;$('install').hidden=true};
+  $('insx').onclick=()=>{$('install').hidden=true;try{localStorage.setItem('insx',Date.now())}catch(e){}};
+}
 const get=async f=>{const r=await fetch(`data/${f}.json`,{cache:'no-cache'});if(!r.ok)throw Error(f);return r.json()};
 Promise.all([...['thai','lao','tips'].map(get),get('social').catch(()=>null)]).then(([t,l,p,c])=>{SOC=c;
   data={thai:t.map(p=>({d:p[0],six:p[1],front:[p[2],p[3]],back:[p[4],p[5]],two:p[6]})),lao:l.map(([d,s])=>({d,six:s,four:s.slice(2),three:s.slice(3),two:s.slice(4)}))};TIPS=p;

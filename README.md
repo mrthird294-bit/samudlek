@@ -13,3 +13,10 @@
 - ผลหวย `site/data/thai.json` และ `lao.json` อัปเดตเอง
 - เลขเด็ด `site/data/tips.json` แก้เองทุกงวด: `draw` คืองวด, `checked` คือวันที่รวบรวม (ปี พ.ศ.)
 - ถ้าดึงผลไม่สำเร็จ แท็บ Actions จะขึ้นกากบาทแดง เว็บยังเปิดได้ด้วยผลล่าสุดที่มี
+
+## ระบบสมาชิกและพร้อมเพย์ (Cloudflare)
+1. dash.cloudflare.com > Workers & Pages > Create application > Import a repository เลือก `samudlek` แล้ว Deploy (Deploy command: `npx wrangler deploy`)
+2. เปิด Worker ที่ได้ > Settings > Variables and Secrets เพิ่ม Secret ชื่อ `ADMIN_KEY` ตั้งเองอย่างน้อย 16 ตัว
+3. เปิด `/admin.html` ของเว็บใหม่ ใส่ ADMIN_KEY แล้วตั้งพร้อมเพย์ ลิงก์ติดต่อ และเงื่อนไขคืนเงิน
+- ระบบปิดรับเงินไว้จนกว่าจะติ๊ก "เปิดรับสมาชิกและรับเงินจริง"
+- ห้ามใส่ ADMIN_KEY หรือเลขพร้อมเพย์ลงในไฟล์ของ repo เพราะเป็นสาธารณะ

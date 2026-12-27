@@ -84,12 +84,38 @@ const TOPIC = { thai: /หวย|สลาก|เลขเด็ด|เลขเ
 const BLOCK = /ล็อ[คก]|แม่น|100 ?%|เข้าชัวร์|สมัคร|เครดิต|ฝากถอน|แทง|คาสิโน|สล็อต|บาคาร่า|เว็บตรง|ฮานอย/; // ตัดคลิปโฆษณาพนันและอ้างเกินจริง
 const text = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
+// เติมงวดเก่าทีละนิดจนถึงปี 2559 ให้สถิติละเอียดมีข้อมูลมากขึ้น
+export async function backfillThai(max = 36) {
+  const rows = await load('thai.json'), ask = async (Y, M, D) => {
+    const r = await get('https://www.glo.or.th/api/checking/getLotteryResult', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: pad(D), month: pad(M), year: String(Y) }) });
+    return parseThai(await r.json());
+  };
+  let [y, m, d] = rows.at(-1)[0].split('-').map(Number), added = 0, miss = 0;
+  y -= 543;
+  if (d >= 28) { d = 1; if (++m > 12) { m = 1; y++; } }       // งวดที่เลื่อนมาออกปลายเดือนก่อน
+  let half = d >= 15 ? 2 : 1;
+  while (added < max && miss < 6) {
+    if (half === 2) half = 1; else { half = 2; if (--m < 1) { m = 12; y--; } }
+    if (y < 2016) break;
+    const at = (dd, mo = 0) => { const t = new Date(Date.UTC(y, m - 1 + mo, dd)); return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()]; };
+    const days = half === 2 ? [at(16), at(17), at(15)] : [at(1), at(2), at(0), at(-1), at(3)];
+    let hit = false;
+    for (const [Y, M, D] of days) {
+      const row = await ask(Y, M, D);
+      if (row) { rows.push([`${Y + 543}-${pad(M)}-${pad(D)}`, ...row]); added++; hit = true; break; }
+    }
+    miss = hit ? 0 : miss + 1;
+  }
+  if (added) await save('thai.json', rows);
+  console.log(`หวยไทยงวดเก่า เพิ่ม ${added} งวด`);
+}
+
 export function parseFeed(xml) {
   const channel = text(xml.match(/<author>\s*<name>(.*?)<\/name>/)?.[1] ?? '');
   return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => {
     const raw = text(e.match(/<title>(.*?)<\/title>/)?.[1] ?? ''), at = e.match(/<published>(.*?)<\/published>/)?.[1];
     const d = new Date(new Date(at).getTime() + 7 * 36e5);
-    return { id: e.match(/<yt:videoId>([\w-]{11})</)?.[1], raw, title: raw.replace(/#\S+/g, '').trim() || raw, channel, at,
+    return { id: e.match(/<yt:videoId>([\w-]{11})</)?.[1], raw, title: raw.replace(/#\S+|\uFFFC/g, '').trim() || raw, channel, at,
       date: `${d.getUTCFullYear() + 543}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` };
   }).filter(v => v.id && v.at);
 }
@@ -118,7 +144,7 @@ export async function updateSocial() {
 }
 
 if (process.argv[1]?.endsWith('update.mjs')) {
-  for (const f of [updateThai, updateLao, updateSocial]) {
+  for (const f of [updateThai, updateLao, updateSocial, () => backfillThai()]) {
     try { await f(); } catch (e) { console.error('ผิดพลาด:', e.message); process.exitCode = 1; }
   }
 }

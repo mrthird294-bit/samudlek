@@ -1,0 +1,10 @@
+{
+  "name": "samudlek",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-06-01",
+  "keep_vars": true,
+  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // ไม่ต้องใส่ database_id: Cloudflare สร้างฐานข้อมูลให้ตอนติดตั้งครั้งแรก
+  "d1_databases": [{ "binding": "DB", "database_name": "samudlek" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2570", "simple": { "limit": 10, "period": 60 } }]
+}

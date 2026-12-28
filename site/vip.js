@@ -17,12 +17,12 @@ const run = (el, ev, f) => $(el).addEventListener(ev, async e => { e.preventDefa
 
 async function load() {
   me = await api('GET', 'me');
-  const m = me.member, vip = m?.vip, can = me.open || me.admin;
-  $('state').textContent = !m ? (me.open ? 'สมัครแล้วจ่ายด้วยพร้อมเพย์' : 'เร็ว ๆ นี้ ยังไม่เปิดรับสมาชิก') : `สมาชิกหมายเลข ${m.id} ` + (vip ? `เป็น VIP ถึง ${day(m.vipUntil)}` : 'ยังไม่ได้เป็น VIP');
-  $('s-in').hidden = !!m; $('joinbox').hidden = !can; $('acct').hidden = !m; $('s-vip').hidden = !vip;
+  const m = me.member, vip = m?.vip, can = me.open || me.admin, tri = me.trialOpen || me.admin;
+  $('state').textContent = !m ? (me.trialOpen ? 'ทดลองใช้ฟรี 48 ชั่วโมงได้เลย' : me.open ? 'สมัครแล้วจ่ายด้วยพร้อมเพย์' : 'เร็ว ๆ นี้ ยังไม่เปิดรับสมาชิก') : `สมาชิกหมายเลข ${m.id} ` + (m.trying ? `ทดลองใช้ฟรีถึง ${new Date(m.vipUntil * 1000).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} น.` : vip ? `เป็น VIP ถึง ${day(m.vipUntil)}` : 'ยังไม่ได้เป็น VIP');
+  $('s-in').hidden = !!m; $('joinbox').hidden = !can && !tri; $('s-trial').hidden = !tri || (m && !m.canTry); $('acct').hidden = !m; $('s-vip').hidden = !vip;
   $('refund').textContent = me.refund || 'จะแจ้งก่อนเปิดรับสมาชิก';
   $('contact').innerHTML = /^https:/.test(me.contact) ? `<a href="${esc(me.contact)}" rel="noopener">ติดต่อผู้ดูแล</a>` : '';
-  $('plans').innerHTML = Object.entries(me.plans).map(([k, p]) => `<div><h3>${esc(p.name)}</h3><div class="num">${p.baht}</div><p class="soft">บาท${p.months > 1 ? ` ตกเดือนละ ${Math.round(p.baht / p.months)} บาท` : ' ต่อเดือน'}</p><button data-plan="${k}" ${can ? '' : 'disabled'}>${can ? (vip ? 'ต่ออายุ' : 'เลือกแพ็กนี้') : 'เร็ว ๆ นี้'}</button></div>`).join('');
+  $('plans').innerHTML = Object.entries(me.plans).map(([k, p]) => `<div><h3>${esc(p.name)}</h3><div class="num">${p.baht}</div><p class="soft">บาท${p.months > 1 ? ` ตกเดือนละ ${Math.round(p.baht / p.months)} บาท` : ' ต่อเดือน'}</p><button data-plan="${k}" ${can ? '' : 'disabled'}>${can ? (vip && !m.trying ? 'ต่ออายุ' : 'เลือกแพ็กนี้') : 'เร็ว ๆ นี้'}</button></div>`).join('');
   pay(); if (vip) { data = m.data || { numbers: [], budget: 0, book: [] }; await tools(); }
 }
 function pay() {
@@ -44,7 +44,8 @@ $('plans').addEventListener('click', async e => {
 });
 run('join', 'click', async () => { if (!$('adult').checked) throw Error('ติ๊กยืนยันอายุและเงื่อนไขก่อน'); $('code').textContent = (await api('POST', 'join', { adult: true })).code; await load(); $('s-code').hidden = false; $('s-code').scrollIntoView(); });
 run('copy', 'click', async () => { try { await navigator.clipboard.writeText($('code').textContent); say('คัดลอกแล้ว'); } catch { say('คัดลอกไม่ได้ จดหรือแคปหน้าจอไว้แทน'); } });
-run('saved', 'click', () => { $('s-code').hidden = true; $('code').textContent = ''; $('s-plans').scrollIntoView(); });
+run('saved', 'click', () => { $('s-code').hidden = true; $('code').textContent = ''; ($('s-trial').hidden ? $('s-plans') : $('s-trial')).scrollIntoView(); });
+run('try', 'click', async () => { if (!me.member) { $('s-in').scrollIntoView(); throw Error('สร้างรหัสสมาชิกก่อน แล้วกดเริ่มทดลองอีกครั้ง'); } await api('POST', 'trial', {}); await load(); say('เริ่มทดลองแล้ว ใช้ได้ 48 ชั่วโมง'); $('s-vip').scrollIntoView(); });
 run('f-login', 'submit', async () => { await api('POST', 'login', { code: $('c').value }); $('c').value = ''; await load(); });
 run('logout', 'click', async () => { await api('POST', 'logout', {}); location.reload(); });
 run('del', 'click', async () => { if (!delArm) { delArm = 1; $('del').textContent = 'กดอีกครั้งเพื่อลบถาวร'; say('ลบแล้วกู้คืนไม่ได้ วัน VIP ที่เหลือจะหายไปด้วย'); return; } await api('DELETE', 'me'); location.reload(); });

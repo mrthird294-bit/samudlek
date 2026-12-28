@@ -6,11 +6,12 @@ export const PLANS = {
   m3: { name: '3 เดือน', baht: 249, months: 3 },
   y1: { name: 'รายปี', baht: 799, months: 12 },
 };
-const HOUR = 3600, DAY = 86400, MAX_DATA = 100_000;
+const HOUR = 3600, DAY = 86400, MAX_DATA = 100_000, TRIAL = 48 * HOUR;
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS members (id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT UNIQUE NOT NULL, created INTEGER NOT NULL, vip_until INTEGER NOT NULL DEFAULT 0, data TEXT)`,
   `CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, member INTEGER, plan TEXT NOT NULL, satang INTEGER NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, claimed INTEGER, closed INTEGER)`,
   `CREATE INDEX IF NOT EXISTS orders_status ON orders (status, created)`,
+  `CREATE TABLE IF NOT EXISTS trials (member INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ];
 let ready;
@@ -68,17 +69,18 @@ const showOrder = (o, s) => o && { id: o.id, plan: o.plan, satang: o.satang, sta
 const routes = {
   async 'GET /api/me'(req, env) {
     const s = await settings(env), m = await getMember(req, env), admin = await isAdmin(req, env);
-    const pub = { plans: PLANS, open: canSell(s), contact: s.contact || '', refund: s.refund || '', admin };
+    const pub = { plans: PLANS, open: canSell(s), trialOpen: s.trial === '1', contact: s.contact || '', refund: s.refund || '', admin };
     if (!m) return json({ ...pub, member: null });
     const last = await env.DB.prepare('SELECT status FROM orders WHERE member = ? ORDER BY id DESC LIMIT 1').bind(m.id).first();
-    const vip = m.vip_until > now();
-    return json({ ...pub, member: { id: m.id, vip, vipUntil: m.vip_until, data: vip && m.data ? JSON.parse(m.data) : null }, order: showOrder(await openOrder(env, m.id), s), lastStatus: last?.status ?? null });
+    const vip = m.vip_until > now(), t = await env.DB.prepare('SELECT at FROM trials WHERE member = ?').bind(m.id).first();
+    return json({ ...pub, member: { id: m.id, vip, vipUntil: m.vip_until, canTry: !t && m.vip_until === 0, trying: vip && !!t && m.vip_until === t.at + TRIAL, data: vip && m.data ? JSON.parse(m.data) : null }, order: showOrder(await openOrder(env, m.id), s), lastStatus: last?.status ?? null });
   },
   async 'POST /api/join'(req, env) {
     await limit(req, env, 'join');
     const b = await body(req);
     if (b.adult !== true) throw new Fail(400, 'ต้องมีอายุ 20 ปีขึ้นไป');
-    if (!canSell(await settings(env)) && !await isAdmin(req, env)) throw new Fail(403, 'ยังไม่เปิดรับสมาชิก');
+    const s = await settings(env);
+    if (!canSell(s) && s.trial !== '1' && !await isAdmin(req, env)) throw new Fail(403, 'ยังไม่เปิดรับสมาชิก');
     const code = newCode();
     await env.DB.prepare('INSERT INTO members (code_hash, created) VALUES (?, ?)').bind(await sha(code), now()).run();
     return json({ code: code.match(/.{4}/g).join('-') }, 200, { 'set-cookie': cookie('sid', code, 400 * DAY) });
@@ -90,6 +92,18 @@ const routes = {
     if (!m) throw new Fail(401, 'รหัสสมาชิกไม่ถูกต้อง');
     return json({ ok: true }, 200, { 'set-cookie': cookie('sid', code, 400 * DAY) });
   },
+  // ทดลองใช้ฟรี 48 ชั่วโมง คนละครั้ง ไม่เคยเป็น VIP มาก่อน
+  async 'POST /api/trial'(req, env) {
+    const m = await needMember(req, env), admin = await isAdmin(req, env), t = now();
+    await limit(req, env, 'trial');
+    if ((await settings(env)).trial !== '1' && !admin) throw new Fail(403, 'ยังไม่เปิดให้ทดลองใช้');
+    if (readCookie(req, 'tr') && !admin) throw new Fail(409, 'เครื่องนี้ใช้สิทธิ์ทดลองไปแล้ว');
+    const [u] = await env.DB.batch([
+      env.DB.prepare('UPDATE members SET vip_until = ?1 WHERE id = ?2 AND vip_until = 0 AND NOT EXISTS (SELECT 1 FROM trials WHERE member = ?2)').bind(t + TRIAL, m.id),
+      env.DB.prepare('INSERT OR IGNORE INTO trials (member, at) VALUES (?, ?)').bind(m.id, t)]);
+    if (!u.meta.changes) throw new Fail(409, 'บัญชีนี้ใช้สิทธิ์ทดลองหรือเคยเป็น VIP แล้ว');
+    return json({ ok: true }, 200, { 'set-cookie': cookie('tr', '1', 400 * DAY) });
+  },
   'POST /api/logout': async () => json({ ok: true }, 200, { 'set-cookie': cookie('sid', '', 0) }),
   async 'DELETE /api/me'(req, env) {
     const m = await needMember(req, env);
@@ -97,6 +111,7 @@ const routes = {
     await env.DB.batch([
       env.DB.prepare(`UPDATE orders SET status = 'expired', closed = ? WHERE member = ? AND status = 'waiting'`).bind(now(), m.id),
       env.DB.prepare('UPDATE orders SET member = NULL WHERE member = ?').bind(m.id),
+      env.DB.prepare('DELETE FROM trials WHERE member = ?').bind(m.id),
       env.DB.prepare('DELETE FROM members WHERE id = ?').bind(m.id)]);
     return json({ ok: true }, 200, { 'set-cookie': cookie('sid', '', 0) });
   },
@@ -150,10 +165,12 @@ const routes = {
     const s = await settings(env);
     const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
     return json({
-      settings: { promptpay: s.promptpay ? '•••• ' + s.promptpay.slice(-4) : '', contact: s.contact || '', refund: s.refund || '', open: s.open === '1' },
+      settings: { promptpay: s.promptpay ? '•••• ' + s.promptpay.slice(-4) : '', contact: s.contact || '', refund: s.refund || '', open: s.open === '1', trial: s.trial === '1' },
       pending: await q(`SELECT id, member, plan, satang, status, created, claimed FROM orders WHERE status = 'claimed' OR (status IN ('waiting', 'expired') AND member IS NOT NULL AND created > ?) ORDER BY status = 'claimed' DESC, id DESC`, now() - 3 * DAY),
       recent: await q(`SELECT id, member, plan, satang, status, closed FROM orders WHERE status IN ('approved', 'rejected') ORDER BY closed DESC LIMIT 30`),
       vips: (await env.DB.prepare('SELECT COUNT(*) n FROM members WHERE vip_until > ?').bind(now()).first()).n,
+      trying: (await env.DB.prepare('SELECT COUNT(*) n FROM trials t JOIN members m ON m.id = t.member WHERE m.vip_until > ? AND m.vip_until = t.at + ?').bind(now(), TRIAL).first()).n,
+      tried: (await env.DB.prepare('SELECT COUNT(*) n FROM trials').first()).n,
       plans: PLANS,
     });
   },
@@ -168,6 +185,7 @@ const routes = {
     if ('contact' in b) { set.contact = String(b.contact).trim().slice(0, 200); if (set.contact && !/^https:\/\/\S+$/.test(set.contact)) throw new Fail(400, 'ช่องทางติดต่อต้องเป็นลิงก์ https://'); }
     if ('refund' in b) set.refund = String(b.refund).trim().slice(0, 1000);
     if ('open' in b) set.open = b.open === true ? '1' : '0';
+    if ('trial' in b) set.trial = b.trial === true ? '1' : '0';
     const after = { ...cur, ...set };
     if (after.open === '1' && !canSell(after)) throw new Fail(400, 'ก่อนเปิดรับเงินต้องใส่พร้อมเพย์ ช่องทางติดต่อ และเงื่อนไขคืนเงินให้ครบ');
     const up = Object.entries(set).map(([k, v]) => env.DB.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').bind(k, v));

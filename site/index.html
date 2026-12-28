@@ -64,7 +64,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;pa
 <section class="hero"><div class="in">
 <div class="top"><h1>สมุดเลข</h1><div class="pick" role="group" aria-label="เลือกหวย"><button id="b-thai" aria-pressed="true">หวยไทย</button><button id="b-lao" aria-pressed="false">หวยลาว</button></div></div>
 <div class="stage"><div class="cal" id="cal"></div>
-<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#social">โซเชียล</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a><a id="viplink" href="vip.html">VIP</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
+<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#social">โซเชียล</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a><a id="fblink" href="#feedback" hidden>ความเห็น</a><a id="viplink" href="vip.html">VIP</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
 </div></section>
 
 <style>
@@ -98,6 +98,9 @@ nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;pa
 
 <style>table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 8px 10px 0;border-top:1px solid var(--line)}th{font-size:14px;border:0}td:last-child{font:400 24px/1 Chonburi,serif;color:var(--key)}@media(max-width:600px){td{font-size:15px}}.more{font:700 16px Sarabun,sans-serif;min-height:48px;padding:0 22px;margin-top:18px;border:2px solid var(--key);border-radius:6px;background:none;color:var(--key);cursor:pointer}</style>
 <section class="band" id="past"><div class="in"><h2>ผลย้อนหลัง</h2><p class="soft" id="ps"></p><table><thead id="th"></thead><tbody id="tb"></tbody></table><button class="more" id="more">ดูทั้งหมด</button><p style="margin-top:18px"><a href="https://samudlek.mrthird294.workers.dev/results">ผลสลากกินแบ่งรัฐบาลย้อนหลังแยกตามปี</a></p></div></section>
+
+<style>#feedback label{display:block;font-weight:600;margin-bottom:12px}#feedback select,#feedback textarea{font:600 18px Sarabun,sans-serif;min-height:52px;width:100%;padding:10px 16px;border:2px solid var(--key);border-radius:6px;background:var(--bg);color:var(--ink)}#feedback label.ck{display:flex;gap:12px;align-items:center;min-height:44px}#feedback .ck input{width:24px;height:24px;flex:none;accent-color:var(--key)}#f-send{font:700 17px Sarabun,sans-serif;min-height:48px;padding:0 22px;border:0;border-radius:6px;background:var(--key);color:var(--bg);cursor:pointer}#f-send:disabled{opacity:.45}.say{border-top:1px solid var(--line);padding:14px 0}.say p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.say .re{margin-top:8px;padding:8px 14px;background:var(--bg);border-radius:6px}</style>
+<section class="band tint" id="feedback" hidden><div class="in two"><div><h2>บอกเราได้เลย</h2><p class="soft">ติชม แจ้งปัญหา หรืออยากให้เพิ่มอะไร อย่าใส่เบอร์โทร เลขบัญชี หรือรหัสสมาชิก</p><form id="f-fb"><label>เรื่อง<select id="f-kind"><option value="comment">ความเห็น</option><option value="bug">แจ้งปัญหา</option><option value="idea">อยากให้เพิ่ม</option></select></label><label>ข้อความ<textarea id="f-text" rows="4" minlength="3" maxlength="500" required></textarea></label><label>ชื่อเล่น ไม่ใส่ก็ได้<input id="f-name" maxlength="30" autocomplete="off"></label><div style="position:absolute;left:-9999px" aria-hidden="true"><input id="f-web" tabindex="-1" autocomplete="off"></div><label class="ck"><input type="checkbox" id="f-pub">ให้แสดงบนเว็บได้ หลังผู้ดูแลตรวจแล้ว</label><button id="f-send">ส่ง</button><p id="f-msg" role="status" style="margin-top:12px;font-weight:700"></p></form></div><div><h3>ความเห็นจากผู้ใช้</h3><div id="f-list"></div></div></div></section>
 
 <style>footer{background:var(--field);color:#fff;padding:36px max(5vw,16px) 44px}footer p{max-width:75ch}footer a{color:#fff}</style>
 <footer><div class="in"><p><b>สมุดเลข</b> รวบรวมข้อมูลเพื่อการอ่านเท่านั้น ไม่รับซื้อ ไม่ขาย และไม่ลิงก์ไปเว็บพนัน โปรดตรวจผลกับประกาศทางการทุกครั้ง</p><p>สำหรับผู้มีอายุ 20 ปีขึ้นไป หากการเล่นเริ่มกระทบเงินหรือครอบครัว โทรสายด่วนสุขภาพจิต <a href="tel:1323">1323</a></p><p>ที่มาผลรางวัล: หวยไทยจาก <a href="https://www.glo.or.th/">สำนักงานสลากกินแบ่งรัฐบาล</a> และ <a href="https://lottox24.co/thai-lottery/results/">LottoX24</a> หวยลาวจาก <a href="https://lotto.teenee.com/lao/history.php">Teenee</a> และ <a href="https://lottery.kapook.com/laolottery/history">Kapook</a></p></div></footer>
@@ -216,6 +219,19 @@ try{if(localStorage.getItem('lot')==='lao')lot='lao'}catch(e){}
 $('q').value='48';zoo();dream();
 if(framed)$('viplink').hidden=true;
 else{
+  // เว็บที่ไม่มีระบบหลังบ้าน (เช่นที่อยู่ GitHub เดิม) จะไม่แสดงส่วนนี้
+  fetch('api/feedback').then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+    $('f-list').innerHTML=d.items.map(f=>`<div class="say"><span class="soft">${esc(f.name)||'ไม่ระบุชื่อ'} ${jf(new Date(f.created*1000))}</span><p>${esc(f.text)}</p>${f.reply?`<p class="re"><b>ผู้ดูแลตอบ</b> ${esc(f.reply)}</p>`:''}</div>`).join('')||'<p>ยังไม่มีความเห็นที่แสดง มาเป็นคนแรกได้เลย</p>';
+    $('feedback').hidden=$('fblink').hidden=false;
+  }).catch(()=>{});
+  $('f-fb').onsubmit=async e=>{
+    e.preventDefault();$('f-send').disabled=true;$('f-msg').textContent='';
+    try{
+      const r=await fetch('api/feedback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:$('f-kind').value,text:$('f-text').value,name:$('f-name').value,website:$('f-web').value,public:$('f-pub').checked})}),j=await r.json();
+      $('f-msg').textContent=r.ok?'ส่งแล้ว ขอบคุณครับ':j.error;if(r.ok)$('f-text').value='';
+    }catch(x){$('f-msg').textContent='ส่งไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'}
+    $('f-send').disabled=false;
+  };
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   let ask,hide=false;try{hide=Date.now()-(+localStorage.getItem('insx')||0)<6048e5}catch(e){}
   const app=matchMedia('(display-mode:standalone)').matches||navigator.standalone,ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);

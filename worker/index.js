@@ -12,6 +12,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, member INTEGER, plan TEXT NOT NULL, satang INTEGER NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, claimed INTEGER, closed INTEGER)`,
   `CREATE INDEX IF NOT EXISTS orders_status ON orders (status, created)`,
   `CREATE TABLE IF NOT EXISTS trials (member INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, public INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'new', reply TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ];
 let ready;
@@ -153,6 +154,23 @@ const routes = {
     return json({ ok: true });
   },
 
+  // --- ความเห็น: ผู้ดูแลต้องกดแสดงก่อนเสมอ และแสดงเฉพาะที่ผู้ส่งอนุญาต ---
+  async 'GET /api/feedback'(req, env) {
+    return json({ items: (await env.DB.prepare(`SELECT name, text, reply, created FROM feedback WHERE status = 'shown' AND public = 1 ORDER BY id DESC LIMIT 30`).all()).results });
+  },
+  async 'POST /api/feedback'(req, env) {
+    await limit(req, env, 'feedback');
+    const b = await body(req), kind = String(b.kind), name = String(b.name ?? '').replace(/\s+/g, ' ').trim(), text = String(b.text ?? '').trim();
+    if (b.website) return json({ ok: true }); // ช่องล่อบอต คนทั่วไปมองไม่เห็น
+    if (!['comment', 'bug', 'idea'].includes(kind)) throw new Fail(400, 'เลือกประเภทก่อน');
+    if (text.length < 3 || text.length > 500) throw new Fail(400, 'พิมพ์ข้อความ 3 ถึง 500 ตัวอักษร');
+    if (name.length > 30) throw new Fail(400, 'ชื่อยาวได้ไม่เกิน 30 ตัวอักษร');
+    if (/https?:|www\.|line\.me|lin\.ee|t\.me|[a-z0-9-]\.(com|net|org|co|io|me|bet|vip|win|club|app|xyz|online|site)\b/i.test(name + ' ' + text)) throw new Fail(400, 'ใส่ลิงก์ไม่ได้ กรุณาลบลิงก์ออกก่อนส่ง');
+    const r = await env.DB.prepare(`INSERT INTO feedback (kind, name, text, public, created) SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM feedback WHERE status = 'new') < 500`).bind(kind, name, text, b.public === true ? 1 : 0, now()).run();
+    if (!r.meta.changes) throw new Fail(503, 'กล่องความเห็นเต็มชั่วคราว ลองใหม่ภายหลัง');
+    return json({ ok: true });
+  },
+
   // --- ผู้ดูแล ---
   async 'POST /api/admin/login'(req, env) {
     await limit(req, env, 'admin');
@@ -171,6 +189,7 @@ const routes = {
       vips: (await env.DB.prepare('SELECT COUNT(*) n FROM members WHERE vip_until > ?').bind(now()).first()).n,
       trying: (await env.DB.prepare('SELECT COUNT(*) n FROM trials t JOIN members m ON m.id = t.member WHERE m.vip_until > ? AND m.vip_until = t.at + ?').bind(now(), TRIAL).first()).n,
       tried: (await env.DB.prepare('SELECT COUNT(*) n FROM trials').first()).n,
+      feedback: await q(`SELECT * FROM feedback ORDER BY status = 'new' DESC, id DESC LIMIT 100`),
       plans: PLANS,
     });
   },
@@ -190,6 +209,16 @@ const routes = {
     if (after.open === '1' && !canSell(after)) throw new Fail(400, 'ก่อนเปิดรับเงินต้องใส่พร้อมเพย์ ช่องทางติดต่อ และเงื่อนไขคืนเงินให้ครบ');
     const up = Object.entries(set).map(([k, v]) => env.DB.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').bind(k, v));
     if (up.length) await env.DB.batch(up);
+    return json({ ok: true });
+  },
+  async 'POST /api/admin/feedback'(req, env) {
+    const b = await body(req), id = +b.id || 0;
+    let q;
+    if (b.action === 'delete') q = env.DB.prepare('DELETE FROM feedback WHERE id = ?').bind(id);
+    else if (b.action === 'show') q = env.DB.prepare(`UPDATE feedback SET status = 'shown', reply = ? WHERE id = ? AND public = 1`).bind(String(b.reply ?? '').trim().slice(0, 500), id);
+    else if (b.action === 'hide') q = env.DB.prepare(`UPDATE feedback SET status = 'read' WHERE id = ?`).bind(id);
+    else throw new Fail(400, 'คำสั่งไม่ถูกต้อง');
+    if (!(await q.run()).meta.changes) throw new Fail(409, 'ไม่พบความเห็นนี้ หรือผู้ส่งไม่อนุญาตให้แสดง');
     return json({ ok: true });
   },
   async 'POST /api/admin/orders'(req, env) {
@@ -215,7 +244,7 @@ export default {
     try {
       if (!Object.hasOwn(routes, key)) throw new Fail(404, 'ไม่พบ');
       if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Fail(403, 'คำขอไม่ได้มาจากเว็บนี้');
-      if (/^\/api\/admin(\/(settings|orders))?$/.test(url.pathname) && !await isAdmin(req, env)) throw new Fail(401, 'เข้าสู่ระบบผู้ดูแลก่อน');
+      if (/^\/api\/admin(\/(settings|orders|feedback))?$/.test(url.pathname) && !await isAdmin(req, env)) throw new Fail(401, 'เข้าสู่ระบบผู้ดูแลก่อน');
       ready ??= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).catch(e => { ready = null; throw e; });
       await ready;
       return await routes[key](req, env);

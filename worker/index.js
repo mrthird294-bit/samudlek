@@ -12,6 +12,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, member INTEGER, plan TEXT NOT NULL, satang INTEGER NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, claimed INTEGER, closed INTEGER)`,
   `CREATE INDEX IF NOT EXISTS orders_status ON orders (status, created)`,
   `CREATE TABLE IF NOT EXISTS trials (member INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS accounts (member INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, member INTEGER NOT NULL, code INTEGER NOT NULL, expires INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sessions_member ON sessions (member)`,
   `CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, public INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'new', reply TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ];
@@ -24,9 +27,26 @@ const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', 
 const cookie = (name, v, age) => `${name}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 const readCookie = (req, name) => (req.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(name + '='))?.slice(name.length + 1) || '';
 
-// รหัสสมาชิก 16 ตัว (80 บิต) ใช้แทนชื่อผู้ใช้และรหัสผ่าน เก็บในฐานข้อมูลเฉพาะค่าแฮช
+// รหัสกู้บัญชี 16 ตัว (80 บิต) เดิมเรียกรหัสสมาชิก เก็บในฐานข้อมูลเฉพาะค่าแฮช
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => ALPHA[b & 31]).join('');
+// ชื่อบัญชีและรหัสผ่าน: เบราว์เซอร์ยืดรหัสผ่านด้วย PBKDF2 ก่อนส่ง เซิร์ฟเวอร์ไม่เคยเห็นรหัสผ่านจริง และเก็บเฉพาะแฮชใส่ salt
+const random = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+const cleanName = s => String(s ?? '').normalize('NFC').trim().toLowerCase();
+const nameKey = b => {
+  const name = cleanName(b.name), key = String(b.key ?? '');
+  if (!/^[\p{L}\p{M}\p{N}_.-]{3,20}$/u.test(name)) throw new Fail(400, 'ชื่อบัญชีใช้ตัวอักษรหรือตัวเลข 3 ถึง 20 ตัว ห้ามเว้นวรรค');
+  if (!/^[0-9a-f]{64}$/.test(key)) throw new Fail(400, 'รหัสผ่านไม่ถูกต้อง');
+  return { name, key };
+};
+const newSession = async (env, member, code) => {
+  const id = random();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE expires < ?').bind(now()),
+    env.DB.prepare('INSERT INTO sessions (hash, member, code, expires) VALUES (?, ?, ?, ?)').bind(await sha(id), member, code, now() + 400 * DAY)]);
+  return { 'set-cookie': cookie('sid', id, 400 * DAY) };
+};
+const showCode = c => c.match(/.{4}/g).join('-');
 const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 
 // --- QR พร้อมเพย์ (EMVCo) ---
@@ -44,16 +64,19 @@ export function promptpay(id, satang) {
 
 const settings = async env => Object.fromEntries((await env.DB.prepare('SELECT k, v FROM settings').all()).results.map(r => [r.k, r.v]));
 const getMember = async (req, env) => {
-  const code = readCookie(req, 'sid');
-  return code.length === 16 ? env.DB.prepare('SELECT * FROM members WHERE code_hash = ?').bind(await sha(code)).first() : null;
+  const id = readCookie(req, 'sid');
+  // คุกกี้ 16 ตัวเป็นของสมาชิกที่สมัครก่อนมีระบบชื่อกับรหัสผ่าน
+  if (id.length === 16) return env.DB.prepare('SELECT *, 1 AS by_code FROM members WHERE code_hash = ?').bind(await sha(id)).first();
+  if (id.length === 32) return env.DB.prepare('SELECT m.*, s.code AS by_code FROM sessions s JOIN members m ON m.id = s.member WHERE s.hash = ? AND s.expires > ?').bind(await sha(id), now()).first();
+  return null;
 };
 const needMember = async (req, env) => (await getMember(req, env)) ?? (() => { throw new Fail(401, 'กรุณาเข้าสู่ระบบก่อน'); })();
 const isAdmin = async (req, env) => {
   const c = readCookie(req, 'adm');
   return !!c && (env.ADMIN_KEY || '').length >= 16 && c === await sha('adm:' + env.ADMIN_KEY);
 };
-const limit = async (req, env, what) => {
-  const { success } = await env.LIMIT.limit({ key: what + ':' + (req.headers.get('cf-connecting-ip') || 'local') });
+const limit = async (req, env, what, who = req.headers.get('cf-connecting-ip') || 'local') => {
+  const { success } = await env.LIMIT.limit({ key: what + ':' + who });
   if (!success) throw new Fail(429, 'ลองบ่อยเกินไป รอ 1 นาทีแล้วลองใหม่');
 };
 const body = async req => {
@@ -74,7 +97,8 @@ const routes = {
     if (!m) return json({ ...pub, member: null });
     const last = await env.DB.prepare('SELECT status FROM orders WHERE member = ? ORDER BY id DESC LIMIT 1').bind(m.id).first();
     const vip = m.vip_until > now(), t = await env.DB.prepare('SELECT at FROM trials WHERE member = ?').bind(m.id).first();
-    return json({ ...pub, member: { id: m.id, vip, vipUntil: m.vip_until, canTry: !t && m.vip_until === 0, trying: vip && !!t && m.vip_until === t.at + TRIAL, data: vip && m.data ? JSON.parse(m.data) : null }, order: showOrder(await openOrder(env, m.id), s), lastStatus: last?.status ?? null });
+    const acct = await env.DB.prepare('SELECT name FROM accounts WHERE member = ?').bind(m.id).first();
+    return json({ ...pub, member: { id: m.id, name: acct?.name ?? null, byCode: !!m.by_code, vip, vipUntil: m.vip_until, canTry: !t && m.vip_until === 0, trying: vip && !!t && m.vip_until === t.at + TRIAL, data: vip && m.data ? JSON.parse(m.data) : null }, order: showOrder(await openOrder(env, m.id), s), lastStatus: last?.status ?? null });
   },
   async 'POST /api/join'(req, env) {
     await limit(req, env, 'join');
@@ -82,16 +106,42 @@ const routes = {
     if (b.adult !== true) throw new Fail(400, 'ต้องมีอายุ 20 ปีขึ้นไป');
     const s = await settings(env);
     if (!canSell(s) && s.trial !== '1' && !await isAdmin(req, env)) throw new Fail(403, 'ยังไม่เปิดรับสมาชิก');
-    const code = newCode();
-    await env.DB.prepare('INSERT INTO members (code_hash, created) VALUES (?, ?)').bind(await sha(code), now()).run();
-    return json({ code: code.match(/.{4}/g).join('-') }, 200, { 'set-cookie': cookie('sid', code, 400 * DAY) });
+    const { name, key } = nameKey(b), code = newCode(), h = await sha(code), salt = random();
+    try {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO members (code_hash, created) VALUES (?, ?)').bind(h, now()),
+        env.DB.prepare('INSERT INTO accounts (member, name, salt, hash) SELECT id, ?, ?, ? FROM members WHERE code_hash = ?').bind(name, salt, await sha(salt + key), h)]);
+    } catch (e) { throw /UNIQUE/i.test(String(e)) ? new Fail(409, 'ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่น') : e; }
+    const m = await env.DB.prepare('SELECT id FROM members WHERE code_hash = ?').bind(h).first();
+    return json({ code: showCode(code) }, 200, await newSession(env, m.id, 0));
   },
   async 'POST /api/login'(req, env) {
     await limit(req, env, 'login');
-    const code = cleanCode((await body(req)).code);
+    const b = await body(req);
+    if ('name' in b) {
+      const { name, key } = nameKey(b);
+      await limit(req, env, 'name', name);
+      const a = await env.DB.prepare('SELECT member, salt, hash FROM accounts WHERE name = ?').bind(name).first();
+      if (!a || await sha(a.salt + key) !== a.hash) throw new Fail(401, 'ชื่อหรือรหัสผ่านไม่ถูกต้อง');
+      return json({ ok: true }, 200, await newSession(env, a.member, 0));
+    }
+    const code = cleanCode(b.code);
     const m = code.length === 16 && await env.DB.prepare('SELECT id FROM members WHERE code_hash = ?').bind(await sha(code)).first();
-    if (!m) throw new Fail(401, 'รหัสสมาชิกไม่ถูกต้อง');
-    return json({ ok: true }, 200, { 'set-cookie': cookie('sid', code, 400 * DAY) });
+    if (!m) throw new Fail(401, 'รหัสกู้บัญชีไม่ถูกต้อง');
+    return json({ ok: true }, 200, await newSession(env, m.id, 1));
+  },
+  // ตั้งหรือเปลี่ยนชื่อกับรหัสผ่าน ต้องเข้ามาด้วยรหัสกู้บัญชี แล้วเครื่องอื่นจะหลุดทั้งหมด
+  async 'POST /api/account'(req, env) {
+    const m = await needMember(req, env);
+    await limit(req, env, 'account');
+    if (!m.by_code) throw new Fail(403, 'เข้าด้วยรหัสกู้บัญชีก่อน จึงจะตั้งรหัสผ่านใหม่ได้');
+    const { name, key } = nameKey(await body(req)), salt = random();
+    try {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO accounts (member, name, salt, hash) VALUES (?, ?, ?, ?) ON CONFLICT (member) DO UPDATE SET name = excluded.name, salt = excluded.salt, hash = excluded.hash').bind(m.id, name, salt, await sha(salt + key)),
+        env.DB.prepare('DELETE FROM sessions WHERE member = ?').bind(m.id)]);
+    } catch (e) { throw /UNIQUE/i.test(String(e)) ? new Fail(409, 'ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่น') : e; }
+    return json({ ok: true }, 200, await newSession(env, m.id, 0));
   },
   // ทดลองใช้ฟรี 48 ชั่วโมง คนละครั้ง ไม่เคยเป็น VIP มาก่อน
   async 'POST /api/trial'(req, env) {
@@ -105,14 +155,17 @@ const routes = {
     if (!u.meta.changes) throw new Fail(409, 'บัญชีนี้ใช้สิทธิ์ทดลองหรือเคยเป็น VIP แล้ว');
     return json({ ok: true }, 200, { 'set-cookie': cookie('tr', '1', 400 * DAY) });
   },
-  'POST /api/logout': async () => json({ ok: true }, 200, { 'set-cookie': cookie('sid', '', 0) }),
+  async 'POST /api/logout'(req, env) {
+    await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(await sha(readCookie(req, 'sid'))).run();
+    return json({ ok: true }, 200, { 'set-cookie': cookie('sid', '', 0) });
+  },
   async 'DELETE /api/me'(req, env) {
     const m = await needMember(req, env);
     if (await openOrder(env, m.id).then(o => o?.status === 'claimed')) throw new Fail(409, 'มีรายการโอนที่รอตรวจ ลบบัญชีได้หลังตรวจเสร็จ');
     await env.DB.batch([
       env.DB.prepare(`UPDATE orders SET status = 'expired', closed = ? WHERE member = ? AND status = 'waiting'`).bind(now(), m.id),
       env.DB.prepare('UPDATE orders SET member = NULL WHERE member = ?').bind(m.id),
-      env.DB.prepare('DELETE FROM trials WHERE member = ?').bind(m.id),
+      ...['trials', 'accounts', 'sessions'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE member = ?`).bind(m.id)),
       env.DB.prepare('DELETE FROM members WHERE id = ?').bind(m.id)]);
     return json({ ok: true }, 200, { 'set-cookie': cookie('sid', '', 0) });
   },
@@ -184,7 +237,7 @@ const routes = {
     const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
     return json({
       settings: { promptpay: s.promptpay ? '•••• ' + s.promptpay.slice(-4) : '', contact: s.contact || '', refund: s.refund || '', open: s.open === '1', trial: s.trial === '1' },
-      pending: await q(`SELECT id, member, plan, satang, status, created, claimed FROM orders WHERE status = 'claimed' OR (status IN ('waiting', 'expired') AND member IS NOT NULL AND created > ?) ORDER BY status = 'claimed' DESC, id DESC`, now() - 3 * DAY),
+      pending: await q(`SELECT id, member, (SELECT name FROM accounts a WHERE a.member = orders.member) AS name, plan, satang, status, created, claimed FROM orders WHERE status = 'claimed' OR (status IN ('waiting', 'expired') AND member IS NOT NULL AND created > ?) ORDER BY status = 'claimed' DESC, id DESC`, now() - 3 * DAY),
       recent: await q(`SELECT id, member, plan, satang, status, closed FROM orders WHERE status IN ('approved', 'rejected') ORDER BY closed DESC LIMIT 30`),
       vips: (await env.DB.prepare('SELECT COUNT(*) n FROM members WHERE vip_until > ?').bind(now()).first()).n,
       trying: (await env.DB.prepare('SELECT COUNT(*) n FROM trials t JOIN members m ON m.id = t.member WHERE m.vip_until > ? AND m.vip_until = t.at + ?').bind(now(), TRIAL).first()).n,
@@ -210,6 +263,15 @@ const routes = {
     const up = Object.entries(set).map(([k, v]) => env.DB.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').bind(k, v));
     if (up.length) await env.DB.batch(up);
     return json({ ok: true });
+  },
+  // ลูกค้าลืมทั้งรหัสผ่านและรหัสกู้บัญชี: ออกรหัสกู้ใหม่ รหัสเดิมและเครื่องที่ล็อกอินอยู่ใช้ไม่ได้ทันที
+  async 'POST /api/admin/recover'(req, env) {
+    const id = +(await body(req)).id || 0, code = newCode();
+    const [u] = await env.DB.batch([
+      env.DB.prepare('UPDATE members SET code_hash = ? WHERE id = ?').bind(await sha(code), id),
+      env.DB.prepare('DELETE FROM sessions WHERE member = ?').bind(id)]);
+    if (!u.meta.changes) throw new Fail(404, 'ไม่พบสมาชิกหมายเลขนี้');
+    return json({ code: showCode(code) });
   },
   async 'POST /api/admin/feedback'(req, env) {
     const b = await body(req), id = +b.id || 0;
@@ -244,7 +306,7 @@ export default {
     try {
       if (!Object.hasOwn(routes, key)) throw new Fail(404, 'ไม่พบ');
       if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Fail(403, 'คำขอไม่ได้มาจากเว็บนี้');
-      if (/^\/api\/admin(\/(settings|orders|feedback))?$/.test(url.pathname) && !await isAdmin(req, env)) throw new Fail(401, 'เข้าสู่ระบบผู้ดูแลก่อน');
+      if (/^\/api\/admin(\/(settings|orders|feedback|recover))?$/.test(url.pathname) && !await isAdmin(req, env)) throw new Fail(401, 'เข้าสู่ระบบผู้ดูแลก่อน');
       ready ??= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).catch(e => { ready = null; throw e; });
       await ready;
       return await routes[key](req, env);

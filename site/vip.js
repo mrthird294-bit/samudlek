@@ -13,13 +13,26 @@ async function api(method, path, b) {
   if (!r.ok) throw Error(j.error);
   return j;
 }
+// ยืดรหัสผ่านในเครื่องก่อนส่ง รหัสผ่านจริงจึงไม่ออกจากเครื่องนี้
+const cleanName = s => s.normalize('NFC').trim().toLowerCase();
+async function creds(n, p, fresh) {
+  const name = cleanName($(n).value), pw = $(p).value.normalize('NFC'), low = pw.toLowerCase();
+  if (fresh && [...pw].length < 8) throw Error('รหัสผ่านต้องมีอย่างน้อย 8 ตัว');
+  if (fresh && (low.includes(name) || new Set(low).size < 4 || /^(12345678\d*|password\d*|qwerty\w*|abcd1234|1234abcd)$/.test(low))) throw Error('รหัสผ่านนี้เดาง่ายเกินไป และห้ามมีชื่อบัญชีอยู่ข้างใน');
+  const E = s => new TextEncoder().encode(s), k = await crypto.subtle.importKey('raw', E(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: E('samudlek:' + name), iterations: 600000 }, k, 256);
+  return { name, key: [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('') };
+}
+document.querySelectorAll('[data-show]').forEach(c => c.onchange = () => { $(c.dataset.show).type = c.checked ? 'text' : 'password'; });
 const run = (el, ev, f) => $(el).addEventListener(ev, async e => { e.preventDefault(); say(''); const b = e.submitter || e.currentTarget; if (b.tagName === 'BUTTON') b.disabled = true; try { await f(e); } catch (x) { say(x.message); } finally { b.disabled = false; } });
 
 async function load() {
   me = await api('GET', 'me');
   const m = me.member, vip = m?.vip, can = me.open || me.admin, tri = me.trialOpen || me.admin;
-  $('state').textContent = !m ? (me.trialOpen ? 'ทดลองใช้ฟรี 48 ชั่วโมงได้เลย' : me.open ? 'สมัครแล้วจ่ายด้วยพร้อมเพย์' : 'เร็ว ๆ นี้ ยังไม่เปิดรับสมาชิก') : `สมาชิกหมายเลข ${m.id} ` + (m.trying ? `ทดลองใช้ฟรีถึง ${new Date(m.vipUntil * 1000).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} น.` : vip ? `เป็น VIP ถึง ${day(m.vipUntil)}` : 'ยังไม่ได้เป็น VIP');
-  $('s-in').hidden = !!m; $('joinbox').hidden = !can && !tri; $('s-trial').hidden = !tri || (m && !m.canTry); $('acct').hidden = !m; $('s-vip').hidden = !vip;
+  $('state').textContent = !m ? (me.trialOpen ? 'ทดลองใช้ฟรี 48 ชั่วโมงได้เลย' : me.open ? 'สมัครแล้วจ่ายด้วยพร้อมเพย์' : 'เร็ว ๆ นี้ ยังไม่เปิดรับสมาชิก') : (m.name ? `${m.name} (สมาชิกหมายเลข ${m.id}) ` : `สมาชิกหมายเลข ${m.id} `) + (m.trying ? `ทดลองใช้ฟรีถึง ${new Date(m.vipUntil * 1000).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} น.` : vip ? `เป็น VIP ถึง ${day(m.vipUntil)}` : 'ยังไม่ได้เป็น VIP');
+  $('s-in').hidden = $('golog').hidden = !!m; $('s-set').hidden = !m?.byCode;
+  if (m?.byCode) { $('set-h').textContent = m.name ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งชื่อและรหัสผ่าน'; $('set-p').textContent = m.name ? 'ตั้งแล้วเครื่องอื่นที่เข้าไว้ด้วยชื่อนี้จะต้องเข้าใหม่' : 'ครั้งหน้าเข้าด้วยชื่อกับรหัสผ่านได้เลย VIP และข้อมูลเดิมอยู่ครบ เก็บรหัส 16 ตัวไว้ใช้ตอนลืมรหัสผ่าน'; if (!$('an').value) $('an').value = m.name || ''; }
+  $('joinbox').hidden = !can && !tri; $('s-trial').hidden = !tri || (m && !m.canTry); $('acct').hidden = !m; $('s-vip').hidden = !vip;
   $('refund').textContent = me.refund || 'จะแจ้งก่อนเปิดรับสมาชิก';
   $('contact').innerHTML = /^https:/.test(me.contact) ? `<a href="${esc(me.contact)}" rel="noopener">ติดต่อผู้ดูแล</a>` : '';
   $('plans').innerHTML = Object.entries(me.plans).map(([k, p]) => `<div><h3>${esc(p.name)}</h3><div class="num">${p.baht}</div><p class="soft">บาท${p.months > 1 ? ` ตกเดือนละ ${Math.round(p.baht / p.months)} บาท` : ' ต่อเดือน'}</p><button data-plan="${k}" ${can ? '' : 'disabled'}>${can ? (vip && !m.trying ? 'ต่ออายุ' : 'เลือกแพ็กนี้') : 'เร็ว ๆ นี้'}</button></div>`).join('');
@@ -38,15 +51,17 @@ $('pay').addEventListener('click', async e => {
 });
 $('plans').addEventListener('click', async e => {
   const p = e.target.dataset.plan; if (!p) return; say('');
-  if (!me.member) { say('สร้างรหัสสมาชิกหรือเข้าสู่ระบบก่อน แล้วค่อยเลือกแพ็ก'); $('s-in').scrollIntoView(); return; }
+  if (!me.member) { say('สร้างบัญชีหรือเข้าสู่ระบบก่อน แล้วค่อยเลือกแพ็ก'); $('s-in').scrollIntoView(); return; }
   e.target.disabled = true;
   try { await api('POST', 'orders', { plan: p }); await load(); $('s-pay').scrollIntoView(); } catch (x) { say(x.message); e.target.disabled = false; }
 });
-run('join', 'click', async () => { if (!$('adult').checked) throw Error('ติ๊กยืนยันอายุและเงื่อนไขก่อน'); $('code').textContent = (await api('POST', 'join', { adult: true })).code; await load(); $('s-code').hidden = false; $('s-code').scrollIntoView(); });
+run('f-join', 'submit', async () => { if (!$('adult').checked) throw Error('ติ๊กยืนยันอายุและเงื่อนไขก่อน'); $('code').textContent = (await api('POST', 'join', { adult: true, ...await creds('jn', 'jp', true) })).code; $('jp').value = ''; await load(); $('s-code').hidden = false; $('s-code').scrollIntoView(); });
 run('copy', 'click', async () => { try { await navigator.clipboard.writeText($('code').textContent); say('คัดลอกแล้ว'); } catch { say('คัดลอกไม่ได้ จดหรือแคปหน้าจอไว้แทน'); } });
 run('saved', 'click', () => { $('s-code').hidden = true; $('code').textContent = ''; ($('s-trial').hidden ? $('s-plans') : $('s-trial')).scrollIntoView(); });
-run('try', 'click', async () => { if (!me.member) { $('s-in').scrollIntoView(); throw Error('สร้างรหัสสมาชิกก่อน แล้วกดเริ่มทดลองอีกครั้ง'); } await api('POST', 'trial', {}); await load(); say('เริ่มทดลองแล้ว ใช้ได้ 48 ชั่วโมง'); $('s-vip').scrollIntoView(); });
-run('f-login', 'submit', async () => { await api('POST', 'login', { code: $('c').value }); $('c').value = ''; await load(); });
+run('try', 'click', async () => { if (!me.member) { $('s-in').scrollIntoView(); throw Error('สร้างบัญชีก่อน แล้วกดเริ่มทดลองอีกครั้ง'); } await api('POST', 'trial', {}); await load(); say('เริ่มทดลองแล้ว ใช้ได้ 48 ชั่วโมง'); $('s-vip').scrollIntoView(); });
+run('f-login', 'submit', async () => { await api('POST', 'login', await creds('ln', 'lp')); $('lp').value = ''; await load(); scrollTo(0, 0); });
+run('f-code', 'submit', async () => { await api('POST', 'login', { code: $('c').value }); $('c').value = ''; await load(); $('s-set').scrollIntoView(); });
+run('f-acct', 'submit', async () => { await api('POST', 'account', await creds('an', 'ap', true)); $('ap').value = ''; await load(); say('บันทึกแล้ว ครั้งหน้าใช้ชื่อกับรหัสผ่านนี้ได้ทุกเครื่อง'); });
 run('logout', 'click', async () => { await api('POST', 'logout', {}); location.reload(); });
 run('del', 'click', async () => { if (!delArm) { delArm = 1; $('del').textContent = 'กดอีกครั้งเพื่อลบถาวร'; say('ลบแล้วกู้คืนไม่ได้ วัน VIP ที่เหลือจะหายไปด้วย'); return; } await api('DELETE', 'me'); location.reload(); });
 

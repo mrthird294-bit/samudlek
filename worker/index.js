@@ -1,5 +1,6 @@
 // ระบบสมาชิกและชำระเงินพร้อมเพย์ของสมุดเลข
 import { pages } from './pages.js';
+import { LIMITS, CARE, needsCare, clean, facts, answer } from './ask.js';
 
 export const PLANS = {
   m1: { name: 'รายเดือน', baht: 99, months: 1 },
@@ -16,6 +17,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, member INTEGER NOT NULL, code INTEGER NOT NULL, expires INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sessions_member ON sessions (member)`,
   `CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, public INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'new', reply TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS asks (day INTEGER NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who))`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ];
 let ready;
@@ -83,6 +85,18 @@ const body = async req => {
   const t = await req.text();
   if (t.length > MAX_DATA + 1000) throw new Fail(413, 'ข้อมูลใหญ่เกินไป');
   try { return JSON.parse(t || '{}') ?? {}; } catch { throw new Fail(400, 'ข้อมูลไม่ถูกต้อง'); }
+};
+// โควตาถาม AI นับตามวันของ Cloudflare ซึ่งเริ่มใหม่ 7 โมงเช้าเวลาไทย
+const askDay = () => Math.floor(now() / DAY);
+const asker = async (req, env) => {
+  const m = await getMember(req, env);
+  if (m && m.vip_until > now()) {
+    const t = await env.DB.prepare('SELECT at FROM trials WHERE member = ?').bind(m.id).first();
+    const trying = !!t && m.vip_until === t.at + TRIAL;
+    return { who: 'm' + m.id, max: trying ? LIMITS.trial : LIMITS.vip, vip: true };
+  }
+  const c = readCookie(req, 'aid'), id = /^[0-9a-f]{32}$/.test(c) ? c : random();
+  return { who: m ? 'm' + m.id : 'c' + await sha(id), max: LIMITS.guest, vip: false, set: !m && id !== c ? id : null };
 };
 const canSell = s => s.open === '1' && !!s.promptpay && !!s.contact && !!s.refund;
 
@@ -207,6 +221,39 @@ const routes = {
     return json({ ok: true });
   },
 
+  // --- ถาม AI: ไม่เก็บข้อความคำถาม เก็บแค่จำนวนครั้งต่อวัน ---
+  async 'GET /api/ask'(req, env) {
+    const p = await asker(req, env), r = await env.DB.prepare('SELECT n FROM asks WHERE day = ? AND who = ?').bind(askDay(), p.who).first();
+    return json({ on: !!env.AI && (await settings(env)).ai !== '0', max: p.max, left: Math.max(p.max - (r?.n ?? 0), 0), vip: p.vip });
+  },
+  async 'POST /api/ask'(req, env) {
+    await limit(req, env, 'ask');
+    const q = clean((await body(req)).q), d = askDay();
+    if (q.length < 2 || q.length > 300) throw new Fail(400, 'พิมพ์คำถาม 2 ถึง 300 ตัวอักษร');
+    if (needsCare(q)) return json({ a: CARE, ai: false });
+    if (!env.AI || (await settings(env)).ai === '0') throw new Fail(503, 'AI ปิดพักอยู่ ลองใหม่ภายหลัง');
+    const p = await asker(req, env), head = p.set ? { 'set-cookie': cookie('aid', p.set, 400 * DAY) } : {};
+    // คนทั่วไปมีเพดานรวมและเพดานต่ออินเทอร์เน็ตหนึ่งจุด กันโควตาของ VIP หมด
+    const ip = 'i' + await sha(d + ':' + (env.ADMIN_KEY || '') + ':' + (req.headers.get('cf-connecting-ip') || 'local'));
+    const caps = [[p.who, p.max], ...(p.vip ? [] : [[ip, LIMITS.perIp], ['guests', LIMITS.allGuests]])], took = [];
+    const undo = () => env.DB.batch(took.map(w => env.DB.prepare('UPDATE asks SET n = n - 1 WHERE day = ? AND who = ?').bind(d, w)));
+    for (const [w, max] of caps) {
+      const r = await env.DB.prepare('INSERT INTO asks (day, who, n) VALUES (?1, ?2, 1) ON CONFLICT (day, who) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n').bind(d, w, max).first();
+      if (r) { took.push(w); continue; }
+      if (took.length) await undo();
+      throw new Fail(429, w !== p.who ? 'วันนี้มีคนถามเต็มโควตารวมแล้ว ลองใหม่หลัง 7 โมงเช้า' : `วันนี้ถามครบ ${max} คำถามแล้ว เริ่มนับใหม่ 7 โมงเช้า`);
+    }
+    await env.DB.prepare('DELETE FROM asks WHERE day < ?').bind(d - 1).run();
+    let F = [], r = null;
+    try {
+      const [t, l, tips] = await Promise.all(['thai', 'lao', 'tips'].map(async f => (await env.ASSETS.fetch(new URL(`/data/${f}.json`, req.url))).json()));
+      F = facts(q, t, l, tips); r = await answer(env.AI, q, F);
+    } catch (e) { await undo(); throw e; }
+    if (!r) await undo(); // AI ใช้ไม่ได้ ไม่นับโควตา แต่ยังตอบข้อมูลที่ค้นเจอ
+    const u = await env.DB.prepare('SELECT n FROM asks WHERE day = ? AND who = ?').bind(d, p.who).first();
+    return json({ a: r?.a ?? F.join('\n'), ai: !!r?.ai, down: !r, left: Math.max(p.max - (u?.n ?? 0), 0) }, 200, head);
+  },
+
   // --- ความเห็น: ผู้ดูแลต้องกดแสดงก่อนเสมอ และแสดงเฉพาะที่ผู้ส่งอนุญาต ---
   async 'GET /api/feedback'(req, env) {
     return json({ items: (await env.DB.prepare(`SELECT name, text, reply, created FROM feedback WHERE status = 'shown' AND public = 1 ORDER BY id DESC LIMIT 30`).all()).results });
@@ -236,7 +283,8 @@ const routes = {
     const s = await settings(env);
     const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
     return json({
-      settings: { promptpay: s.promptpay ? '•••• ' + s.promptpay.slice(-4) : '', contact: s.contact || '', refund: s.refund || '', open: s.open === '1', trial: s.trial === '1' },
+      settings: { promptpay: s.promptpay ? '•••• ' + s.promptpay.slice(-4) : '', contact: s.contact || '', refund: s.refund || '', open: s.open === '1', trial: s.trial === '1', ai: s.ai !== '0' },
+      asked: (await env.DB.prepare(`SELECT COALESCE(SUM(n), 0) n FROM asks WHERE day = ? AND who NOT LIKE 'i%' AND who <> 'guests'`).bind(askDay()).first()).n,
       pending: await q(`SELECT id, member, (SELECT name FROM accounts a WHERE a.member = orders.member) AS name, plan, satang, status, created, claimed FROM orders WHERE status = 'claimed' OR (status IN ('waiting', 'expired') AND member IS NOT NULL AND created > ?) ORDER BY status = 'claimed' DESC, id DESC`, now() - 3 * DAY),
       recent: await q(`SELECT id, member, plan, satang, status, closed FROM orders WHERE status IN ('approved', 'rejected') ORDER BY closed DESC LIMIT 30`),
       vips: (await env.DB.prepare('SELECT COUNT(*) n FROM members WHERE vip_until > ?').bind(now()).first()).n,
@@ -257,6 +305,7 @@ const routes = {
     if ('contact' in b) { set.contact = String(b.contact).trim().slice(0, 200); if (set.contact && !/^https:\/\/\S+$/.test(set.contact)) throw new Fail(400, 'ช่องทางติดต่อต้องเป็นลิงก์ https://'); }
     if ('refund' in b) set.refund = String(b.refund).trim().slice(0, 1000);
     if ('open' in b) set.open = b.open === true ? '1' : '0';
+    if ('ai' in b) set.ai = b.ai === true ? '1' : '0';
     if ('trial' in b) set.trial = b.trial === true ? '1' : '0';
     const after = { ...cur, ...set };
     if (after.open === '1' && !canSell(after)) throw new Fail(400, 'ก่อนเปิดรับเงินต้องใส่พร้อมเพย์ ช่องทางติดต่อ และเงื่อนไขคืนเงินให้ครบ');

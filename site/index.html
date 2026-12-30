@@ -64,7 +64,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;pa
 <section class="hero"><div class="in">
 <div class="top"><h1>สมุดเลข</h1><div class="pick" role="group" aria-label="เลือกหวย"><button id="b-thai" aria-pressed="true">หวยไทย</button><button id="b-lao" aria-pressed="false">หวยลาว</button></div></div>
 <div class="stage"><div class="cal" id="cal"></div>
-<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#social">โซเชียล</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a><a id="fblink" href="#feedback" hidden>ความเห็น</a><a id="viplink" href="vip.html">VIP</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
+<div class="side"><h2 id="next"></h2><p id="nextp" role="status">กำลังโหลดผลหวย</p><nav><a href="#check">ค้นเลข</a><a id="asklink" href="#ask" hidden>ถาม AI</a><a href="#stats">สถิติ</a><a href="#tips">เลขเด็ด</a><a href="#social">โซเชียล</a><a href="#dream">ฝันเป็นเลข</a><a href="#past">ผลย้อนหลัง</a><a id="fblink" href="#feedback" hidden>ความเห็น</a><a id="viplink" href="vip.html">VIP</a></nav><div class="share"><a id="s-line" target="_blank" rel="noopener">ส่งผลทาง LINE</a><a id="s-fb" target="_blank" rel="noopener">แชร์ Facebook</a><button id="s-copy">คัดลอกผล</button></div></div></div>
 </div></section>
 
 <style>
@@ -73,6 +73,9 @@ nav{display:flex;flex-wrap:wrap;gap:4px 20px}nav a{color:#fff;font-weight:700;pa
 </style>
 <section class="band tint" id="install" hidden style="padding-block:22px"><div class="in"><h3>ติดตั้งสมุดเลขบนมือถือ</h3><p id="ins" style="margin:4px 0 0">เปิดจากหน้าจอหลักได้เหมือนแอป ไม่ต้องผ่านสโตร์</p><button class="more" id="insb" style="margin-top:12px">ติดตั้ง</button> <button class="more" id="insx" style="margin-top:12px;border-color:transparent">ไว้ทีหลัง</button></div></section>
 <section class="band" id="check"><div class="in two"><div><h2>เลขนี้เคยออกไหม</h2><p class="soft">ใส่ 2, 3 หรือ 6 หลัก แล้วดูว่าเคยออกงวดไหน</p><input id="q" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="เลขที่ต้องการค้น" placeholder="เช่น 48"><button id="save">บันทึกเลขนี้</button><div class="mine"><h3>เลขของฉัน</h3><p class="soft">เก็บในเครื่องนี้เท่านั้น เทียบกับงวดล่าสุดให้ทุกครั้งที่เปิด</p><div id="mine"></div></div></div><div class="res" id="res" aria-live="polite"></div></div></section>
+
+<style>#ask form{display:flex;flex-wrap:wrap;gap:12px;max-width:760px}#ask input{flex:1 1 240px}#a-go,#a-ex button{font:700 16px Sarabun,sans-serif;min-height:48px;border-radius:6px;cursor:pointer}#a-go{padding:0 26px;border:0;background:var(--key);color:var(--bg)}#a-go:disabled{opacity:.45}#a-ex{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:6px}#a-ex button{padding:0;border:0;background:none;color:var(--key);text-decoration:underline;text-align:left}.qa{border-top:1px solid var(--line);padding:14px 0;max-width:760px}.qa p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.qa b{display:block;margin-bottom:4px}#a-list{margin-top:14px}</style>
+<section class="band" id="ask" style="padding-top:0" hidden><div class="in"><h2>ถาม AI</h2><p class="soft">ถามเรื่องผลย้อนหลัง สถิติ หรือฝันเป็นเลข AI ทำนายเลขงวดหน้าไม่ได้และอาจตอบผิดได้ อย่าใส่ข้อมูลส่วนตัว</p><form id="a-f"><input id="a-q" maxlength="300" autocomplete="off" aria-label="คำถาม" placeholder="เช่น เลข 48 เคยออกไหม" required><button id="a-go">ถาม</button></form><div id="a-ex"><button type="button">เลข 48 เคยออกไหม</button><button type="button">ฝันเห็นงูใหญ่ได้เลขอะไร</button><button type="button">หวยลาววันจันทร์เลขไหนออกบ่อย</button></div><p id="a-left" class="soft" role="status" style="margin:10px 0 0"></p><div id="a-list" aria-live="polite"></div></div></section>
 
 <style>
 .bar{display:grid;grid-template-columns:28px minmax(0,1fr) 56px;gap:10px;align-items:center;margin:7px 0}
@@ -231,6 +234,20 @@ else{
       $('f-msg').textContent=r.ok?'ส่งแล้ว ขอบคุณครับ':j.error;if(r.ok)$('f-text').value='';
     }catch(x){$('f-msg').textContent='ส่งไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'}
     $('f-send').disabled=false;
+  };
+  const left=d=>{$('a-left').innerHTML=d.left?`วันนี้ถามได้อีก ${d.left} คำถาม`:`วันนี้ถามครบแล้ว เริ่มนับใหม่ 7 โมงเช้า${aVip?'':' <a href="vip.html">VIP ถามได้ 50 คำถามต่อวัน</a>'}`};
+  let aVip=false;
+  fetch('api/ask').then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!d.on)return;aVip=d.vip;left(d);$('ask').hidden=$('asklink').hidden=false}).catch(()=>{});
+  $('a-ex').onclick=e=>{if(e.target.tagName==='BUTTON'){$('a-q').value=e.target.textContent;$('a-q').focus()}};
+  $('a-f').onsubmit=async e=>{
+    e.preventDefault();const q=$('a-q').value.trim();if(!q||$('a-go').disabled)return;
+    $('a-go').disabled=true;const box=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p');box.className='qa';b.textContent=q;p.textContent='กำลังหาข้อมูล';box.append(b,p);$('a-list').prepend(box);
+    try{
+      const r=await fetch('api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q})}),j=await r.json();
+      p.textContent=r.ok?(j.down?'ตอนนี้ AI ไม่ว่าง นี่คือข้อมูลที่ค้นเจอในเว็บ (ไม่หักจำนวนคำถาม)\n':'')+j.a:j.error;
+      if(r.ok){$('a-q').value='';if('left'in j)left(j)}
+    }catch(x){p.textContent='ส่งไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'}
+    $('a-go').disabled=false;
   };
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   let ask,hide=false;try{hide=Date.now()-(+localStorage.getItem('insx')||0)<6048e5}catch(e){}

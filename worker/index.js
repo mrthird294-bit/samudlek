@@ -18,6 +18,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS sessions_member ON sessions (member)`,
   `CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, public INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'new', reply TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS asks (day INTEGER NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who))`,
+  `CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, satang INTEGER NOT NULL, note TEXT NOT NULL, day TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ];
 let ready;
@@ -97,6 +98,17 @@ const asker = async (req, env) => {
   }
   const c = readCookie(req, 'aid'), id = /^[0-9a-f]{32}$/.test(c) ? c : random();
   return { who: m ? 'm' + m.id : 'c' + await sha(id), max: LIMITS.guest, vip: false, set: !m && id !== c ? id : null };
+};
+// รายรับ = ยอดที่กดอนุมัติแล้ว บวกรายการที่ผู้ดูแลเพิ่มเอง (in เป็นบวก refund และ out เป็นลบ) นับวันตามเวลาไทย
+const dayTH = t => new Date((t + 7 * HOUR) * 1000).toISOString().slice(0, 10);
+const money = async env => {
+  const all = async (s, ...a) => (await env.DB.prepare(s).bind(...a).all()).results;
+  const rows = await all(`SELECT m, SUM(vip) vip, SUM(sales) sales, SUM(other) other, SUM(refund) refund, SUM(cost) cost FROM (
+    SELECT strftime('%Y-%m', closed + 25200, 'unixepoch') m, satang vip, 1 sales, 0 other, 0 refund, 0 cost FROM orders WHERE status = 'approved'
+    UNION ALL SELECT substr(day, 1, 7), 0, 0, iif(kind = 'in', satang, 0), iif(kind = 'refund', satang, 0), iif(kind = 'out', satang, 0) FROM ledger) GROUP BY m ORDER BY m DESC`);
+  const d = dayTH(now()), day = await env.DB.prepare(`SELECT (SELECT COALESCE(SUM(satang), 0) FROM orders WHERE status = 'approved' AND strftime('%Y-%m-%d', closed + 25200, 'unixepoch') = ?1) + (SELECT COALESCE(SUM(iif(kind = 'in', satang, -satang)), 0) FROM ledger WHERE day = ?1) n`).bind(d).first();
+  const months = rows.map(r => ({ ...r, net: r.vip + r.other - r.refund - r.cost }));
+  return { today: day.n, month: months.find(r => r.m === d.slice(0, 7))?.net ?? 0, total: months.reduce((t, r) => t + r.net, 0), months: months.slice(0, 24), entries: await all('SELECT * FROM ledger ORDER BY day DESC, id DESC LIMIT 100') };
 };
 const canSell = s => s.open === '1' && !!s.promptpay && !!s.contact && !!s.refund;
 
@@ -292,6 +304,7 @@ const routes = {
       tried: (await env.DB.prepare('SELECT COUNT(*) n FROM trials').first()).n,
       feedback: await q(`SELECT * FROM feedback ORDER BY status = 'new' DESC, id DESC LIMIT 100`),
       plans: PLANS,
+      money: await money(env),
     });
   },
   async 'POST /api/admin/settings'(req, env) {
@@ -321,6 +334,20 @@ const routes = {
       env.DB.prepare('DELETE FROM sessions WHERE member = ?').bind(id)]);
     if (!u.meta.changes) throw new Fail(404, 'ไม่พบสมาชิกหมายเลขนี้');
     return json({ code: showCode(code) });
+  },
+  async 'POST /api/admin/ledger'(req, env) {
+    const b = await body(req);
+    if (b.action === 'delete') {
+      if (!(await env.DB.prepare('DELETE FROM ledger WHERE id = ?').bind(+b.id || 0).run()).meta.changes) throw new Fail(409, 'ไม่พบรายการนี้');
+      return json({ ok: true });
+    }
+    if (b.action !== 'add') throw new Fail(400, 'คำสั่งไม่ถูกต้อง');
+    const satang = Math.round(Number(b.baht) * 100), day = String(b.day ?? '');
+    if (!['in', 'refund', 'out'].includes(b.kind)) throw new Fail(400, 'เลือกประเภทก่อน');
+    if (!(satang > 0 && satang <= 1e9)) throw new Fail(400, 'ใส่จำนวนเงินมากกว่า 0');
+    if (!/^20\d\d-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day || day > dayTH(now())) throw new Fail(400, 'วันที่ไม่ถูกต้อง หรือยังมาไม่ถึง');
+    await env.DB.prepare('INSERT INTO ledger (kind, satang, note, day) VALUES (?, ?, ?, ?)').bind(b.kind, satang, String(b.note ?? '').trim().slice(0, 100), day).run();
+    return json({ ok: true });
   },
   async 'POST /api/admin/feedback'(req, env) {
     const b = await body(req), id = +b.id || 0;
@@ -355,7 +382,7 @@ export default {
     try {
       if (!Object.hasOwn(routes, key)) throw new Fail(404, 'ไม่พบ');
       if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Fail(403, 'คำขอไม่ได้มาจากเว็บนี้');
-      if (/^\/api\/admin(\/(settings|orders|feedback|recover))?$/.test(url.pathname) && !await isAdmin(req, env)) throw new Fail(401, 'เข้าสู่ระบบผู้ดูแลก่อน');
+      if (/^\/api\/admin(\/(settings|orders|feedback|recover|ledger))?$/.test(url.pathname) && !await isAdmin(req, env)) throw new Fail(401, 'เข้าสู่ระบบผู้ดูแลก่อน');
       ready ??= env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).catch(e => { ready = null; throw e; });
       await ready;
       return await routes[key](req, env);

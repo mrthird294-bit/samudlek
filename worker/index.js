@@ -1,6 +1,6 @@
 // ระบบสมาชิกและชำระเงินพร้อมเพย์ของสมุดเลข
 import { pages } from './pages.js';
-import { LIMITS, CARE, needsCare, clean, facts, answer } from './ask.js';
+import { LIMITS, CARE, PAUSE, needsCare, chasing, wantsPick, pick, clean, facts, answer } from './ask.js';
 
 export const PLANS = {
   m1: { name: 'รายเดือน', baht: 99, months: 1 },
@@ -244,6 +244,8 @@ const routes = {
     if (q.length < 2 || q.length > 300) throw new Fail(400, 'พิมพ์คำถาม 2 ถึง 300 ตัวอักษร');
     if (needsCare(q)) return json({ a: CARE, ai: false });
     if (!env.AI || (await settings(env)).ai === '0') throw new Fail(503, 'AI ปิดพักอยู่ ลองใหม่ภายหลัง');
+    const data = () => Promise.all(['thai', 'lao', 'tips'].map(async f => (await env.ASSETS.fetch(new URL(`/data/${f}.json`, req.url))).json()));
+    if (wantsPick(q)) return json({ a: chasing(q) ? PAUSE : pick(q, ...await data()), ai: false });
     const p = await asker(req, env), head = p.set ? { 'set-cookie': cookie('aid', p.set, 400 * DAY) } : {};
     // คนทั่วไปมีเพดานรวมและเพดานต่ออินเทอร์เน็ตหนึ่งจุด กันโควตาของ VIP หมด
     const ip = 'i' + await sha(d + ':' + (env.ADMIN_KEY || '') + ':' + (req.headers.get('cf-connecting-ip') || 'local'));
@@ -258,7 +260,7 @@ const routes = {
     await env.DB.prepare('DELETE FROM asks WHERE day < ?').bind(d - 1).run();
     let F = [], r = null;
     try {
-      const [t, l, tips] = await Promise.all(['thai', 'lao', 'tips'].map(async f => (await env.ASSETS.fetch(new URL(`/data/${f}.json`, req.url))).json()));
+      const [t, l, tips] = await data();
       F = facts(q, t, l, tips); r = await answer(env.AI, q, F);
     } catch (e) { await undo(); throw e; }
     if (!r) await undo(); // AI ใช้ไม่ได้ ไม่นับโควตา แต่ยังตอบข้อมูลที่ค้นเจอ
